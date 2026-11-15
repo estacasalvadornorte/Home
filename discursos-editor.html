@@ -482,6 +482,18 @@
       '<p>Confira sua internet e atualize a página.</p></div>';
   }
 
+  /**
+   * No editor, o calendário vem completo, inclusive um ano que ainda está oculto no site,
+   * para a conferência da ala e a apresentação da Primária já aparecerem aqui.
+   */
+  function eventosParaOEditor() {
+    return planilhaEnviar('listar', {})
+      .then(function (r) {
+        return (r.eventos || []).map(function (e) { return { data: e.data, evento: e.evento }; });
+      })
+      .catch(function () { return carregarEventosCalendario(); });
+  }
+
   function iniciarEditor() {
     const area = document.getElementById('area-conteudo');
     if (!planilhaConfigurada()) {
@@ -490,7 +502,7 @@
       return;
     }
     area.innerHTML = '<p class="cal-vazio">Carregando os discursos...</p>';
-    Promise.all([planilhaEnviar('listarDiscursos', {}), carregarEventosCalendario()])
+    Promise.all([planilhaEnviar('listarDiscursos', {}), eventosParaOEditor()])
       .then(function (res) {
         EVENTOS_CALENDARIO = res[1];
         edReceber(res[0]);

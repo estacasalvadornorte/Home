@@ -2725,3 +2725,75 @@ main {
 .trein-status { font-size: 13px; color: var(--gray-600); margin-bottom: 10px; }
 .trein-status.certo { color: var(--tipo-treinamento); font-weight: 600; }
 .trein-status.errado { color: var(--tipo-conferencia); font-weight: 600; }
+
+/* ---------- Ano oculto no site (em preparação) ---------- */
+.evt-aba-oculta { display: inline-flex; align-items: center; gap: 6px; }
+.evt-aba-oculta:not(.ativo) { color: #8A9099; }
+.evt-icone-oculto { width: 15px; height: 15px; flex: 0 0 auto; }
+
+.evt-visib {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: -10px 0 22px;
+  font-size: 13.5px;
+  color: var(--gray-600);
+}
+
+.evt-visib-estado { display: flex; align-items: center; gap: 8px; margin: 0; }
+
+.evt-visib-ponto {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tipo-treinamento);
+  flex: 0 0 auto;
+}
+
+.evt-visib-link {
+  background: none;
+  border: none;
+  padding: 4px 0;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--navy);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.evt-visib.oculto {
+  margin-top: -6px;
+  padding: 12px 16px;
+  background: #FBF6EC;
+  border: 1px solid #EADCBF;
+  border-left: 3px solid var(--gold);
+  border-radius: 6px;
+  color: var(--gray-800);
+}
+
+.evt-visib.oculto .evt-icone-oculto { width: 18px; height: 18px; color: #8C6A2E; }
+.evt-visib.oculto strong { color: #7D5D24; }
+.evt-visib.oculto .evt-visib-btn { padding: 8px 16px; font-size: 13.5px; }
+
+.evt-visib-alerta {
+  font-size: 13.5px;
+  color: var(--tipo-conferencia);
+  background: #F8F1EF;
+  border-radius: 6px;
+  padding: 10px 14px;
+  margin: -6px 0 6px;
+}
+
+.evt-form .evt-ocultar-novo { align-items: flex-start; font-size: 13.5px; margin: 4px 0 2px; }
+.evt-form .evt-ocultar-novo input { margin-top: 3px; }
+
+@media (max-width: 768px) {
+  .evt-visib.oculto .evt-visib-btn { width: 100%; }
+}

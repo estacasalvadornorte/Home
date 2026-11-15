@@ -35,6 +35,7 @@
         ║  Criar ano, apagar ano e eventos que se repetem precisam da      ║
         ║  versão 2 do script da planilha (calendario-Codigo.gs).          ║
         ║  Importar do Excel precisa da versão 6.                          ║
+        ║  Ocultar um ano do site precisa da versão 7.                     ║
         ║                                                                  ║
         ║  Exportar e importar usam a ferramenta de Excel que fica na      ║
         ║  pasta bibliotecas (SheetJS). Ela só carrega quando é usada.     ║
@@ -73,6 +74,8 @@
 
   let EVENTOS = [];
   let ANOS = [];
+  let OCULTOS = [];          // anos que não aparecem no site (em preparação)
+  let VERSAO_SCRIPT = 0;
   let anoAberto = 0;
   let mostrar = 'proximos';
   let busca = '';
@@ -163,7 +166,22 @@
     (resposta.anos || []).forEach(function (a) { lista[a] = true; });
     EVENTOS.forEach(function (e) { const a = anoDe(e); if (a) lista[a] = true; });
     ANOS = Object.keys(lista).map(Number).sort();
+    OCULTOS = (resposta.ocultos || []).map(Number);
+    VERSAO_SCRIPT = Number(resposta.versao) || 0;
   }
+
+  function anoOculto(ano) {
+    return OCULTOS.indexOf(ano) !== -1;
+  }
+
+  const ICONE_OCULTO = '' +
+    '<svg class="evt-icone-oculto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" ' +
+         'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M9.9 4.24A9.1 9.1 0 0 1 12 4c7 0 10 8 10 8a13.2 13.2 0 0 1-1.67 2.68"/>' +
+      '<path d="M6.61 6.61A13.5 13.5 0 0 0 2 12s3 8 10 8a9.7 9.7 0 0 0 5.39-1.61"/>' +
+      '<path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/>' +
+      '<line x1="2" y1="2" x2="22" y2="22"/>' +
+    '</svg>';
 
   function anoInicial() {
     const atual = new Date().getFullYear();
@@ -229,10 +247,22 @@
     let html = '' +
       '<div class="cal-abas evt-anos">' +
         anosNaTela.map(function (a) {
-          return '<button type="button" class="cal-aba' + (a === anoAberto ? ' ativo' : '') + '" data-ano="' + a + '">' + a + '</button>';
+          const oculto = anoOculto(a);
+          return '<button type="button" class="cal-aba' + (a === anoAberto ? ' ativo' : '') + (oculto ? ' evt-aba-oculta' : '') +
+                 '" data-ano="' + a + '"' + (oculto ? ' title="Oculto no site"' : '') + '>' + a + (oculto ? ICONE_OCULTO : '') + '</button>';
         }).join('') +
         '<button type="button" class="cal-aba evt-ano-novo" id="evt-ano-novo">+ Novo ano</button>' +
       '</div>' +
+      (anoOculto(anoAberto)
+        ? '<div class="evt-visib oculto">' +
+            '<p class="evt-visib-estado">' + ICONE_OCULTO +
+              '<span><strong>Oculto no site.</strong> O calendário de ' + anoAberto + ' só aparece aqui no editor.</span></p>' +
+            '<button type="button" class="ed-btn evt-visib-btn" id="evt-visibilidade">Mostrar no site</button>' +
+          '</div>'
+        : '<div class="evt-visib">' +
+            '<p class="evt-visib-estado"><span class="evt-visib-ponto"></span><span>Visível no site</span></p>' +
+            '<button type="button" class="evt-visib-link" id="evt-visibilidade">Ocultar do site</button>' +
+          '</div>') +
       (mensagemTopo ? '<p class="imp-feito' + (mensagemTopo.erro ? ' erro' : '') + '" role="status">' +
                       escaparTexto(mensagemTopo.texto) + '</p>' : '') +
       '<div class="evt-barra">' +
@@ -353,6 +383,9 @@
         });
     });
     document.getElementById('evt-importar').addEventListener('click', abrirImportar);
+    document.getElementById('evt-visibilidade').addEventListener('click', function () {
+      abrirVisibilidade(anoAberto, !anoOculto(anoAberto));
+    });
     document.getElementById('evt-apagar-ano').addEventListener('click', abrirApagarAno);
 
     document.getElementById('evt-sair').addEventListener('click', function () {
@@ -404,9 +437,75 @@
     const texto = (erro && erro.message) || 'Não foi possível salvar.';
     if (texto === 'Ação desconhecida.') {
       return 'O script da planilha ainda está na versão antiga. ' +
-             'Atualize o calendario-Codigo.gs para a versão 6 e tente de novo.';
+             'Atualize o calendario-Codigo.gs para a versão 7 e tente de novo.';
     }
     return texto;
+  }
+
+  /* ---------------- Ocultar ou mostrar o ano no site ---------------- */
+
+  function abrirVisibilidade(ano, ocultar) {
+    const total = EVENTOS.filter(function (e) { return anoDe(e) === ano; }).length;
+    const atual = ano === new Date().getFullYear();
+    const janela = abrirJanela('' +
+      (ocultar
+        ? '<h2>Ocultar o calendário de ' + ano + '</h2>' +
+          '<form class="evt-form" novalidate>' +
+            '<p class="evt-texto-janela evt-form-largo">Os eventos de ' + ano + ' deixam de aparecer na página do ' +
+              'calendário e nos discursos. Aqui no editor tudo continua igual: dá para criar, alterar e importar ' +
+              'normalmente. Quando o calendário estiver pronto, use <strong>Mostrar no site</strong>.</p>' +
+            (atual ? '<p class="evt-visib-alerta evt-form-largo">' + ano + ' é o ano atual. Os próximos eventos ' +
+                     'vão sumir do site enquanto ele estiver oculto.</p>' : '')
+        : '<h2>Mostrar o calendário de ' + ano + ' no site</h2>' +
+          '<form class="evt-form" novalidate>' +
+            '<p class="evt-texto-janela evt-form-largo">' +
+              (total ? (total === 1 ? 'O evento' : 'Os ' + total + ' eventos') + ' de ' + ano +
+                       (total === 1 ? ' passa' : ' passam') + ' a aparecer para qualquer pessoa na página do calendário.'
+                     : 'O calendário de ' + ano + ' ainda está vazio. Os eventos que você criar vão aparecer no site em seguida.') +
+            '</p>') +
+        '<p class="acesso-erro evt-form-erro" hidden></p>' +
+        '<div class="evt-form-botoes">' +
+          '<button class="ed-btn" type="submit">' + (ocultar ? 'Ocultar' : 'Mostrar no site') + '</button>' +
+          '<button class="ed-btn ed-btn-secundario" type="button" data-cancelar>Cancelar</button>' +
+        '</div>' +
+      '</form>');
+
+    const form = janela.caixa.querySelector('.evt-form');
+    const aviso = janela.caixa.querySelector('.evt-form-erro');
+    const botao = form.querySelector('button[type="submit"]');
+
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      aviso.hidden = true;
+      botao.disabled = true;
+      botao.textContent = ocultar ? 'Ocultando...' : 'Publicando...';
+
+      planilhaEnviar('ocultarAno', { ano: ano, oculto: ocultar })
+        .then(function (r) {
+          receber(r);
+          if (anoOculto(ano) !== ocultar) throw new Error('Ação desconhecida.');
+          janela.fechar();
+          mensagemTopo = { erro: false, texto: ocultar
+            ? 'O calendário de ' + ano + ' está oculto. Ele não aparece mais no site.'
+            : 'O calendário de ' + ano + ' agora aparece no site.' };
+          desenhar();
+        })
+        .catch(function (erro) {
+          if (erro && erro.tipo === 'acesso') return tratarErro(erro);
+          mostrarAviso(aviso, mensagemDeErro(erro));
+          botao.disabled = false;
+          botao.textContent = ocultar ? 'Ocultar' : 'Mostrar no site';
+        });
+    });
+  }
+
+  /** Caixa "deixar oculto" usada ao criar um ano novo (só com o script versão 7). */
+  function caixaOcultarNovo(ano) {
+    if (VERSAO_SCRIPT < 7) return '';
+    return '<label class="evt-opcao evt-form-largo evt-ocultar-novo">' +
+             '<input type="checkbox" name="ocultar" checked> ' +
+             '<span>Deixar <span data-ano-novo>' + ano + '</span> oculto no site até terminar de preparar</span>' +
+           '</label>';
   }
 
   /* ---------------- Formulário do evento ---------------- */
@@ -680,6 +779,7 @@
               'Depois revise feriados e datas especiais, como a Conferência Geral.</p>'
           : '') +
         '</div>' +
+        caixaOcultarNovo(sugestao) +
         '<p class="acesso-erro evt-form-erro" hidden></p>' +
         '<div class="evt-form-botoes">' +
           '<button class="ed-btn" type="submit">Criar</button>' +
@@ -696,6 +796,10 @@
         form.querySelector('input[name="modo"][value="copiar"]').checked = true;
       });
     }
+    const anoNaCaixa = form.querySelector('[data-ano-novo]');
+    if (anoNaCaixa) {
+      form.elements.ano.addEventListener('input', function () { anoNaCaixa.textContent = this.value || 'o ano'; });
+    }
 
     form.addEventListener('submit', function (ev) {
       ev.preventDefault();
@@ -706,6 +810,7 @@
       const modo = form.querySelector('input[name="modo"]:checked').value;
       const dados = { ano: ano };
       if (modo === 'copiar') dados.copiarDe = Number(form.elements.origem.value);
+      if (form.elements.ocultar && form.elements.ocultar.checked) dados.ocultar = true;
 
       aviso.hidden = true;
       botao.disabled = true;
@@ -1215,6 +1320,7 @@
           const c = compararComAno(lido.ano, lido.eventos);
           const muda = c.novos.length + c.alterados.length + c.removidos.length;
           const anoNovo = !EVENTOS.some(function (e) { return anoDe(e) === lido.ano; });
+          const anoInexistente = ANOS.indexOf(lido.ano) === -1;
           pronto = { ano: lido.ano, eventos: lido.eventos, comparacao: c };
 
           const alterados = c.alterados.map(function (a) {
@@ -1228,7 +1334,8 @@
           resultado.innerHTML = '' +
             '<p class="imp-ano">Calendário de <strong>' + lido.ano + '</strong>' +
               (anoNovo ? ' (ano novo, ainda sem eventos no site)' : '') +
-              (lido.ano !== anoAberto && !anoNovo ? ' (não é o ano aberto na tela)' : '') + '.</p>' +
+              (lido.ano !== anoAberto && !anoNovo ? ' (não é o ano aberto na tela)' : '') + '.' +
+              (anoOculto(lido.ano) ? ' Ele está oculto no site.' : '') + '</p>' +
             '<div class="imp-resumo">' +
               '<span class="imp-chip novo"><strong>' + c.novos.length + '</strong> ' + (c.novos.length === 1 ? 'novo' : 'novos') + '</span>' +
               '<span class="imp-chip alterado"><strong>' + c.alterados.length + '</strong> ' + (c.alterados.length === 1 ? 'alterado' : 'alterados') + '</span>' +
@@ -1238,6 +1345,7 @@
             grupoDaPrevia('Novos', c.novos.map(function (e) { return itemDaLista(e); }), c.novos.length <= 8) +
             grupoDaPrevia('Alterados', alterados, c.alterados.length <= 8) +
             grupoDaPrevia('Serão apagados', c.removidos.map(function (e) { return itemDaLista(e); }), true) +
+            (muda && anoInexistente ? caixaOcultarNovo(lido.ano) : '') +
             (!muda
               ? '<p class="evt-nota">A planilha está igual ao calendário do site. Não há nada para mudar.</p>'
               : anoNovo
@@ -1269,8 +1377,10 @@
       baixarCopiaSeguranca(p.ano, 'antes-da-importacao')
         .then(function () {
           botao.textContent = 'Importando...';
+          const caixaOcultar = resultado.querySelector('input[name="ocultar"]');
           return planilhaEnviar('importarAno', {
             ano: p.ano,
+            ocultar: !!(caixaOcultar && caixaOcultar.checked),
             eventos: p.eventos.map(function (e) {
               return { id: e.id, data: e.data, horario: e.horario, tipo: e.tipo, evento: e.evento,
                        local: e.local, publico: e.publico, responsavel: e.responsavel };
