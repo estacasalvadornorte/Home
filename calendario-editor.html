@@ -34,6 +34,10 @@
         ║                                                                  ║
         ║  Criar ano, apagar ano e eventos que se repetem precisam da      ║
         ║  versão 2 do script da planilha (calendario-Codigo.gs).          ║
+        ║  Importar do Excel precisa da versão 6.                          ║
+        ║                                                                  ║
+        ║  Exportar e importar usam a ferramenta de Excel que fica na      ║
+        ║  pasta bibliotecas (SheetJS). Ela só carrega quando é usada.     ║
         ║                                                                  ║
         ║  O endereço da planilha está no arquivo componentes.js.          ║
         ╚══════════════════════════════════════════════════════════════════╝
@@ -72,6 +76,7 @@
   let anoAberto = 0;
   let mostrar = 'proximos';
   let busca = '';
+  let mensagemTopo = null;   // aviso que aparece uma vez no topo: { texto, erro }
 
   /* ---------------- Datas ---------------- */
 
@@ -228,8 +233,14 @@
         }).join('') +
         '<button type="button" class="cal-aba evt-ano-novo" id="evt-ano-novo">+ Novo ano</button>' +
       '</div>' +
+      (mensagemTopo ? '<p class="imp-feito' + (mensagemTopo.erro ? ' erro' : '') + '" role="status">' +
+                      escaparTexto(mensagemTopo.texto) + '</p>' : '') +
       '<div class="evt-barra">' +
-        '<button class="ed-btn" id="evt-novo" type="button">+ Novo evento</button>' +
+        '<div class="evt-barra-botoes">' +
+          '<button class="ed-btn" id="evt-novo" type="button">+ Novo evento</button>' +
+          '<button class="ed-btn ed-btn-secundario" id="evt-exportar" type="button">Exportar para Excel</button>' +
+          '<button class="ed-btn ed-btn-secundario" id="evt-importar" type="button">Importar do Excel</button>' +
+        '</div>' +
         '<div class="evt-barra-filtros">' +
           '<select class="ed-select" id="evt-mostrar">' +
             '<option value="todos"' + (mostrar === 'todos' ? ' selected' : '') + '>Ano inteiro</option>' +
@@ -242,7 +253,7 @@
 
     if (!totalDoAno) {
       html += '<p class="cal-vazio">O calendário de ' + anoAberto + ' ainda não tem eventos. ' +
-              'Use + Novo evento para começar.</p>';
+              'Use + Novo evento, ou monte o ano no Excel e use Importar do Excel.</p>';
     } else if (!lista.length) {
       html += '<p class="cal-vazio">Nenhum evento encontrado.</p>';
     } else {
@@ -283,12 +294,12 @@
     html += '' +
       '<div class="evt-rodape">' +
         '<span>' + totalDoAno + (totalDoAno === 1 ? ' evento' : ' eventos') + ' em ' + anoAberto + '</span>' +
-        '<button class="ed-btn ed-btn-secundario" id="evt-baixar" type="button">Baixar cópia de segurança</button>' +
         '<button class="evt-perigo" id="evt-apagar-ano" type="button">Apagar o calendário de ' + anoAberto + '</button>' +
         '<button class="acesso-sair" id="evt-sair" type="button">Sair</button>' +
       '</div>';
 
     area.innerHTML = html;
+    mensagemTopo = null;
     ligarEventos();
   }
 
@@ -331,7 +342,17 @@
       });
     });
 
-    document.getElementById('evt-baixar').addEventListener('click', function () { baixarCopia(0); });
+    document.getElementById('evt-exportar').addEventListener('click', function () {
+      const botao = this;
+      botao.disabled = true;
+      gerarExcel(anoAberto, doAnoAberto(), 'calendario-' + anoAberto + '.xlsx')
+        .then(function () { botao.disabled = false; })
+        .catch(function (erro) {
+          mensagemTopo = { texto: erro.message || 'Não foi possível gerar a planilha.', erro: true };
+          desenhar();
+        });
+    });
+    document.getElementById('evt-importar').addEventListener('click', abrirImportar);
     document.getElementById('evt-apagar-ano').addEventListener('click', abrirApagarAno);
 
     document.getElementById('evt-sair').addEventListener('click', function () {
@@ -383,7 +404,7 @@
     const texto = (erro && erro.message) || 'Não foi possível salvar.';
     if (texto === 'Ação desconhecida.') {
       return 'O script da planilha ainda está na versão antiga. ' +
-             'Atualize o calendario-Codigo.gs para a versão 2 e tente de novo.';
+             'Atualize o calendario-Codigo.gs para a versão 6 e tente de novo.';
     }
     return texto;
   }
@@ -725,7 +746,7 @@
             : 'O calendário de ' + ano + ' está vazio. Ele sai da lista de anos.') +
         '</p>' +
         (total ? '<p class="evt-nota evt-form-largo">Antes de apagar, uma cópia de segurança de ' + ano +
-                 ' é baixada neste aparelho.</p>' : '') +
+                 ' é baixada neste aparelho, em Excel. Para desfazer, use Importar do Excel com essa cópia.</p>' : '') +
         '<label class="evt-form-largo">Para confirmar, digite ' + ano +
           '<input class="ed-select" name="confirmacao" type="text" inputmode="numeric" autocomplete="off">' +
         '</label>' +
@@ -749,12 +770,14 @@
       ev.preventDefault();
       if (campo.value.trim() !== String(ano)) return;
 
-      if (total) baixarCopia(ano);
       aviso.hidden = true;
       botao.disabled = true;
       botao.textContent = 'Apagando...';
 
-      planilhaEnviar('apagarAno', { ano: ano, confirmacao: campo.value.trim() })
+      baixarCopiaSeguranca(ano, 'copia')
+        .then(function () {
+          return planilhaEnviar('apagarAno', { ano: ano, confirmacao: campo.value.trim() });
+        })
         .then(function (r) {
           receber(r);
           janela.fechar();
@@ -773,30 +796,507 @@
     campo.focus();
   }
 
-  /* ---------------- Cópia de segurança ---------------- */
+  /* ---------------- Excel: exportar e importar ---------------- */
 
-  /** Baixa os eventos em CSV. Com um ano, baixa só aquele ano. */
-  function baixarCopia(ano) {
+  // Colunas da planilha do Excel. "nomes" são os títulos aceitos na importação,
+  // sem acento e em minúsculas. A coluna Código fica escondida no arquivo.
+  const COLUNAS_EXCEL = [
+    { campo: 'data',        titulo: 'Data',           largura: 12, nomes: ['data', 'dia'] },
+    { campo: 'horario',     titulo: 'Horário',        largura: 9,  nomes: ['horario', 'hora'] },
+    { campo: 'tipo',        titulo: 'Tipo',           largura: 14, nomes: ['tipo'] },
+    { campo: 'evento',      titulo: 'Evento',         largura: 52, nomes: ['evento', 'nome do evento', 'nome'] },
+    { campo: 'local',       titulo: 'Local',          largura: 20, nomes: ['local', 'lugar'] },
+    { campo: 'publico',     titulo: 'Quem participa', largura: 30, nomes: ['quem participa', 'publico', 'participantes'] },
+    { campo: 'responsavel', titulo: 'Responsável',    largura: 16, nomes: ['responsavel'] },
+    { campo: 'id',          titulo: 'Código',         largura: 16, nomes: ['codigo', 'id'] }
+  ];
+  const NOMES_DOS_CAMPOS = {
+    data: 'Data', horario: 'Horário', tipo: 'Tipo', evento: 'Evento',
+    local: 'Local', publico: 'Quem participa', responsavel: 'Responsável'
+  };
+
+  /** Carrega a ferramenta de Excel só na hora de usar, para a página abrir rápido. */
+  let promessaXlsx = null;
+  function carregarXlsx() {
+    if (window.XLSX) return Promise.resolve(window.XLSX);
+    if (!promessaXlsx) {
+      promessaXlsx = new Promise(function (resolver, rejeitar) {
+        const s = document.createElement('script');
+        s.src = 'bibliotecas/xlsx.mini.min.js';
+        s.onload = function () {
+          if (window.XLSX) resolver(window.XLSX);
+          else rejeitar(new Error('A ferramenta de Excel não carregou.'));
+        };
+        s.onerror = function () {
+          promessaXlsx = null;
+          rejeitar(new Error('Não foi possível carregar a ferramenta de Excel. Confira a internet e tente de novo.'));
+        };
+        document.head.appendChild(s);
+      });
+    }
+    return promessaXlsx;
+  }
+
+  function normalizar(texto) {
+    return String(texto == null ? '' : texto)
+      .normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .toLowerCase().replace(/\(.*?\)/g, '').replace(/\s+/g, ' ').trim();
+  }
+
+  function texto(v) {
+    return v == null ? '' : String(v).trim();
+  }
+
+  /** 15/03/2027 vira o número de dias que o Excel usa para guardar datas. */
+  function serialDaData(t) {
+    const p = partesData(t);
+    return p ? (Date.UTC(p.ano, p.mes - 1, p.dia) - Date.UTC(1899, 11, 30)) / 864e5 : null;
+  }
+
+  /** O contrário: número de dias do Excel vira 15/03/2027. */
+  function dataDoSerial(n, de1904) {
+    const d = new Date(Date.UTC(1899, 11, 30) + (Math.floor(n) + (de1904 ? 1462 : 0)) * 864e5);
+    return dois(d.getUTCDate()) + '/' + dois(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear();
+  }
+
+  /** Lê a data de uma célula. Devolve 15/03/2027, '' se vazia, ou null se não entender. */
+  function lerData(v, de1904) {
+    if (v === '' || v == null) return '';
+    if (typeof v === 'number') return v > 0 && v < 2958466 ? dataDoSerial(v, de1904) : null;
+    if (v instanceof Date) {
+      return isNaN(v) ? null : dois(v.getDate()) + '/' + dois(v.getMonth() + 1) + '/' + v.getFullYear();
+    }
+    const s = String(v).trim();
+    if (!s) return '';
+    let d, m, a, r;
+    if ((r = /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4}|\d{2})$/.exec(s))) {
+      d = +r[1]; m = +r[2]; a = +r[3];
+      if (a < 100) a += 2000;
+    } else if ((r = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s))) {
+      a = +r[1]; m = +r[2]; d = +r[3];
+    } else {
+      return null;
+    }
+    const dt = new Date(a, m - 1, d);
+    if (dt.getFullYear() !== a || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
+    return dois(d) + '/' + dois(m) + '/' + a;
+  }
+
+  /** Lê o horário de uma célula. Devolve 16:30, '' se vazio, ou null se não entender. */
+  function lerHorario(v) {
+    if (v === '' || v == null) return '';
+    if (typeof v === 'number') {
+      // número inteiro digitado sozinho, como 16, é a hora cheia
+      if (v >= 1 && Math.floor(v) === v) return v <= 23 ? dois(v) + ':00' : null;
+      const minutos = Math.round((v - Math.floor(v)) * 1440) % 1440;
+      return dois(Math.floor(minutos / 60)) + ':' + dois(minutos % 60);
+    }
+    if (v instanceof Date) return dois(v.getHours()) + ':' + dois(v.getMinutes());
+    const s = String(v).trim().toLowerCase().replace(/\s+/g, '');
+    if (!s) return '';
+    const r = /^(\d{1,2})(?:[:h.](\d{2}))?(?::\d{2})?(?:h|hs|hrs)?$/.exec(s);
+    if (!r) return null;
+    const h = +r[1];
+    const m = r[2] ? +r[2] : 0;
+    if (h > 23 || m > 59) return null;
+    return dois(h) + ':' + dois(m);
+  }
+
+  /** Acerta a grafia dos tipos conhecidos (reuniao vira Reunião). */
+  function lerTipo(v) {
+    const s = texto(v);
+    const conhecido = TIPOS.filter(function (t) { return normalizar(t) === normalizar(s); })[0];
+    return conhecido || s;
+  }
+
+  /* ---- Exportar ---- */
+
+  /** Gera o arquivo .xlsx de um ano e baixa no aparelho. */
+  function gerarExcel(ano, lista, nomeArquivo) {
+    const eventos = lista.slice().sort(function (a, b) {
+      const d = paraOrdenar(a.data) - paraOrdenar(b.data);
+      return d !== 0 ? d : String(a.horario || '').localeCompare(String(b.horario || ''));
+    });
+
+    return carregarXlsx().then(function (XLSX) {
+      const linhas = [COLUNAS_EXCEL.map(function (c) { return c.titulo; })].concat(eventos.map(function (e) {
+        return COLUNAS_EXCEL.map(function (c) {
+          if (c.campo === 'data') {
+            const serial = serialDaData(e.data);
+            return serial === null ? { t: 's', v: String(e.data || '') } : { t: 'n', v: serial, z: 'dd/mm/yyyy' };
+          }
+          const v = e[c.campo];
+          return v === '' || v == null ? null : { t: 's', v: String(v) };
+        });
+      }));
+
+      const aba = XLSX.utils.aoa_to_sheet(linhas);
+      aba['!cols'] = COLUNAS_EXCEL.map(function (c) {
+        return c.campo === 'id' ? { wch: c.largura, hidden: true } : { wch: c.largura };
+      });
+      aba['!autofilter'] = {
+        ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(1, linhas.length - 1), c: COLUNAS_EXCEL.length - 1 } })
+      };
+
+      const ajuda = XLSX.utils.aoa_to_sheet([
+        ['Como usar esta planilha'],
+        [''],
+        ['1. Altere, acrescente ou apague linhas à vontade, sem mudar os títulos da primeira linha.'],
+        ['2. Data: dia/mês/ano, por exemplo 21/03/' + ano + '. Todas as datas precisam ser do mesmo ano.'],
+        ['3. Horário: por exemplo 16:30. Pode ficar em branco.'],
+        ['4. Tipo: ' + TIPOS.join(', ') + '.'],
+        ['5. Evento é obrigatório. Local, Quem participa e Responsável podem ficar em branco.'],
+        ['6. A coluna Código fica escondida e liga cada linha ao evento do site. Não altere. Linha nova fica sem código.'],
+        ['7. Para os discursos se ajustarem sozinhos, escreva "Conferência da Ala Cabula" ou "Apresentação da Primária - Ala Cabula".'],
+        ['8. Salve como Pasta de Trabalho do Excel (.xlsx) e use Importar do Excel no editor do calendário.'],
+        ['9. Para uma nova rodada de mudanças, exporte de novo. Uma planilha antiga desfaz o que foi mudado no site depois dela.'],
+        [''],
+        ['Ao importar, esta planilha passa a ser o calendário de ' + ano + ' inteiro: eventos que não estiverem nela são apagados.'],
+        ['Antes de gravar, o site mostra tudo o que vai mudar e baixa uma cópia de segurança.']
+      ]);
+      ajuda['!cols'] = [{ wch: 110 }];
+
+      const livro = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(livro, aba, 'Calendário ' + ano);
+      XLSX.utils.book_append_sheet(livro, ajuda, 'Como usar');
+      XLSX.writeFile(livro, nomeArquivo);
+    });
+  }
+
+  /** Plano B, se a ferramenta de Excel não carregar: cópia em CSV. */
+  function baixarCopiaCsv(lista, nomeArquivo) {
     const colunas = ['data', 'horario', 'tipo', 'evento', 'local', 'publico', 'responsavel'];
     const proteger = function (v) {
       const s = String(v == null ? '' : v);
       return /[",;\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
     };
-    const escolhidos = EVENTOS.filter(function (e) { return !ano || anoDe(e) === ano; });
     const linhas = [colunas.join(',')].concat(
-      escolhidos.slice().sort(function (a, b) { return paraOrdenar(a.data) - paraOrdenar(b.data); })
+      lista.slice().sort(function (a, b) { return paraOrdenar(a.data) - paraOrdenar(b.data); })
         .map(function (e) { return colunas.map(function (c) { return proteger(e[c]); }).join(','); })
     );
-
     // O ﻿ no começo faz o Excel abrir os acentos corretamente
     const blob = new Blob(['﻿' + linhas.join('\n') + '\n'], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = ano ? 'calendario-' + ano + '.csv' : 'calendario.csv';
+    a.download = nomeArquivo;
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
+
+  /** Cópia de segurança de um ano antes de apagar ou importar. Em Excel, para poder importar de volta. */
+  function baixarCopiaSeguranca(ano, sufixo) {
+    const lista = EVENTOS.filter(function (e) { return anoDe(e) === ano; });
+    if (!lista.length) return Promise.resolve();
+    const nome = 'calendario-' + ano + '-' + sufixo;
+    return gerarExcel(ano, lista, nome + '.xlsx').catch(function () {
+      baixarCopiaCsv(lista, nome + '.csv');
+    });
+  }
+
+  /* ---- Importar ---- */
+
+  function mapearColunas(linha) {
+    const mapa = {};
+    (linha || []).forEach(function (celula, i) {
+      const n = normalizar(celula);
+      if (!n) return;
+      COLUNAS_EXCEL.forEach(function (c) {
+        if (mapa[c.campo] == null && c.nomes.indexOf(n) !== -1) mapa[c.campo] = i;
+      });
+    });
+    return mapa;
+  }
+
+  /** Abre o arquivo e acha a aba com os títulos Data e Evento. */
+  function lerArquivo(arquivo) {
+    const nome = String(arquivo.name || '').toLowerCase();
+    if (!/\.(xlsx|xlsm|csv)$/.test(nome)) {
+      return Promise.reject(new Error('Use um arquivo do Excel (.xlsx). Se for outro formato, no Excel vá em ' +
+        'Arquivo, Salvar como, e escolha Pasta de Trabalho do Excel (.xlsx).'));
+    }
+    const ehCsv = /\.csv$/.test(nome);
+
+    return carregarXlsx().then(function (XLSX) {
+      const leitura = ehCsv
+        ? arquivo.arrayBuffer().then(function (bytes) {
+            // CSV salvo pelo Excel em português costuma vir em Windows-1252
+            let t = new TextDecoder('utf-8').decode(bytes);
+            if (t.indexOf('�') !== -1) t = new TextDecoder('windows-1252').decode(bytes);
+            return XLSX.read(t.replace(/^﻿/, ''), { type: 'string', raw: true });
+          })
+        : arquivo.arrayBuffer().then(function (bytes) { return XLSX.read(bytes, { type: 'array' }); });
+
+      return leitura.then(function (livro) {
+        const de1904 = !!(livro.Workbook && livro.Workbook.WBProps && livro.Workbook.WBProps.date1904);
+        let achado = null;
+        livro.SheetNames.some(function (nomeAba) {
+          const aba = livro.Sheets[nomeAba];
+          if (!aba || !aba['!ref']) return false;
+          const inicio = XLSX.utils.decode_range(aba['!ref']).s.r;
+          const linhas = XLSX.utils.sheet_to_json(aba, { header: 1, raw: true, defval: '', blankrows: true });
+          for (let i = 0; i < Math.min(linhas.length, 15); i++) {
+            const mapa = mapearColunas(linhas[i]);
+            if (mapa.data != null && mapa.evento != null) {
+              achado = { linhas: linhas, cabecalho: i, mapa: mapa, inicio: inicio, de1904: de1904 };
+              return true;
+            }
+          }
+          return false;
+        });
+        if (!achado) {
+          throw new Error('Não encontrei a linha de títulos (Data, Evento...). ' +
+            'Use a planilha baixada em Exportar para Excel, sem mudar os títulos.');
+        }
+        return achado;
+      });
+    });
+  }
+
+  /** Transforma as linhas da planilha em eventos e junta os problemas encontrados. */
+  function lerEventosDaTabela(tabela) {
+    const eventos = [];
+    const erros = [];
+    for (let i = tabela.cabecalho + 1; i < tabela.linhas.length; i++) {
+      const bruta = tabela.linhas[i] || [];
+      const pega = function (campo) {
+        const j = tabela.mapa[campo];
+        return j == null ? '' : bruta[j];
+      };
+      const vazia = COLUNAS_EXCEL.every(function (c) { return texto(pega(c.campo)) === ''; });
+      if (vazia) continue;
+
+      const numero = tabela.inicio + i + 1;
+      const data = lerData(pega('data'), tabela.de1904);
+      const horario = lerHorario(pega('horario'));
+      const evento = texto(pega('evento'));
+      const problemas = [];
+      if (data === '') problemas.push('falta a data');
+      else if (data === null) problemas.push('data que não entendi (' + texto(pega('data')) + ')');
+      if (horario === null) problemas.push('horário que não entendi (' + texto(pega('horario')) + ')');
+      if (!evento) problemas.push('falta o nome do evento');
+      if (problemas.length) {
+        erros.push({ linha: numero, texto: problemas.join(', ') });
+        continue;
+      }
+      eventos.push({
+        linha: numero,
+        id: texto(pega('id')),
+        data: data,
+        horario: horario,
+        tipo: lerTipo(pega('tipo')).slice(0, 40),
+        evento: evento.slice(0, 200),
+        local: texto(pega('local')).slice(0, 80),
+        publico: texto(pega('publico')).slice(0, 120),
+        responsavel: texto(pega('responsavel')).slice(0, 80)
+      });
+    }
+
+    if (!eventos.length && !erros.length) {
+      erros.push({ linha: 0, texto: 'A planilha não tem nenhum evento.' });
+      return { eventos: eventos, erros: erros, ano: 0 };
+    }
+
+    // O ano é o da maioria das linhas; linha de outro ano vira problema
+    const conta = {};
+    eventos.forEach(function (e) { const a = +e.data.slice(6); conta[a] = (conta[a] || 0) + 1; });
+    const anos = Object.keys(conta).map(Number).sort(function (a, b) {
+      return (conta[b] - conta[a]) || (b === anoAberto) - (a === anoAberto);
+    });
+    const ano = anos[0] || 0;
+    const doAno = eventos.filter(function (e) {
+      if (+e.data.slice(6) === ano) return true;
+      erros.push({ linha: e.linha, texto: 'data de ' + e.data.slice(6) + ', mas a planilha é do calendário de ' + ano });
+      return false;
+    });
+    erros.sort(function (a, b) { return a.linha - b.linha; });
+    return { eventos: doAno, erros: erros, ano: ano };
+  }
+
+  function comparavel(campo, v) {
+    const s = texto(v);
+    return campo === 'tipo' ? (s || 'Atividade') : s;
+  }
+
+  /** Compara com o que já está no site: o que é novo, alterado, removido ou igual. */
+  function compararComAno(ano, eventos) {
+    const atuais = EVENTOS.filter(function (e) { return anoDe(e) === ano; });
+    const porId = {};
+    atuais.forEach(function (e) { porId[e.id] = e; });
+    const usados = {};
+    const r = { novos: [], alterados: [], iguais: [], removidos: [] };
+
+    eventos.forEach(function (e) {
+      const antigo = e.id && porId[e.id] && !usados[e.id] ? porId[e.id] : null;
+      if (!antigo) { r.novos.push(e); return; }
+      usados[e.id] = true;
+      const mudou = Object.keys(NOMES_DOS_CAMPOS).filter(function (c) {
+        return comparavel(c, antigo[c]) !== comparavel(c, e[c]);
+      });
+      if (mudou.length) r.alterados.push({ novo: e, antigo: antigo, mudou: mudou });
+      else r.iguais.push(e);
+    });
+
+    r.removidos = atuais.filter(function (e) { return !usados[e.id]; })
+      .sort(function (a, b) { return paraOrdenar(a.data) - paraOrdenar(b.data); });
+    return r;
+  }
+
+  function itemDaLista(e, extra) {
+    return '<li><strong>' + escaparTexto(e.data.slice(0, 5)) + (e.horario ? ' ' + escaparTexto(e.horario) : '') +
+           '</strong> ' + escaparTexto(e.evento) + (extra ? '<small>' + extra + '</small>' : '') + '</li>';
+  }
+
+  function grupoDaPrevia(titulo, itens, aberto) {
+    if (!itens.length) return '';
+    return '<details class="imp-grupo"' + (aberto ? ' open' : '') + '><summary>' + titulo + ' (' + itens.length + ')</summary>' +
+           '<ul>' + itens.join('') + '</ul></details>';
+  }
+
+  function abrirImportar() {
+    const janela = abrirJanela('' +
+      '<h2>Importar do Excel</h2>' +
+      '<form class="evt-form" novalidate>' +
+        '<p class="evt-texto-janela evt-form-largo">Escolha a planilha que você baixou em <strong>Exportar para Excel</strong> ' +
+          'e alterou. Ela passa a ser o calendário do ano inteiro: linhas novas viram eventos, linhas alteradas são ' +
+          'atualizadas e eventos que não estiverem nela são apagados. Antes de gravar, você vê tudo o que vai mudar.</p>' +
+        '<div class="evt-form-largo">' +
+          '<label class="ed-btn ed-btn-secundario lid-ed-arquivo">Escolher arquivo' +
+            '<input type="file" id="imp-arquivo" accept=".xlsx,.xlsm,.csv">' +
+          '</label>' +
+          '<span class="imp-nome" id="imp-nome"></span>' +
+        '</div>' +
+        '<div class="evt-form-largo" id="imp-resultado"></div>' +
+        '<p class="acesso-erro evt-form-erro" hidden></p>' +
+        '<div class="evt-form-botoes">' +
+          '<button class="ed-btn" type="submit" id="imp-confirmar" hidden disabled>Importar</button>' +
+          '<button class="ed-btn ed-btn-secundario" type="button" data-cancelar>Cancelar</button>' +
+        '</div>' +
+      '</form>');
+    janela.caixa.classList.add('imp-caixa');
+
+    const form = janela.caixa.querySelector('.evt-form');
+    const campo = janela.caixa.querySelector('#imp-arquivo');
+    const resultado = janela.caixa.querySelector('#imp-resultado');
+    const aviso = janela.caixa.querySelector('.evt-form-erro');
+    const botao = janela.caixa.querySelector('#imp-confirmar');
+    let pronto = null;   // { ano, eventos, comparacao }
+
+    campo.addEventListener('change', function () {
+      const arquivo = campo.files && campo.files[0];
+      campo.value = '';
+      if (!arquivo) return;
+      pronto = null;
+      aviso.hidden = true;
+      botao.hidden = true;
+      botao.disabled = true;
+      janela.caixa.querySelector('#imp-nome').textContent = arquivo.name;
+      resultado.innerHTML = '<p class="evt-nota">Lendo a planilha...</p>';
+
+      lerArquivo(arquivo)
+        .then(function (tabela) {
+          const lido = lerEventosDaTabela(tabela);
+
+          if (lido.erros.length) {
+            const lista = lido.erros.slice(0, 30).map(function (e) {
+              return '<li>' + (e.linha ? 'Linha ' + e.linha + ': ' : '') + escaparTexto(e.texto) + '</li>';
+            }).join('');
+            resultado.innerHTML = '' +
+              '<div class="cal-erro imp-erros">' +
+                '<strong>A planilha tem ' + (lido.erros.length === 1 ? '1 problema' : lido.erros.length + ' problemas') +
+                  '. Corrija no Excel e escolha o arquivo de novo.</strong>' +
+                '<ul>' + lista + '</ul>' +
+                (lido.erros.length > 30 ? '<p>E mais ' + (lido.erros.length - 30) + '.</p>' : '') +
+              '</div>';
+            return;
+          }
+
+          const c = compararComAno(lido.ano, lido.eventos);
+          const muda = c.novos.length + c.alterados.length + c.removidos.length;
+          const anoNovo = !EVENTOS.some(function (e) { return anoDe(e) === lido.ano; });
+          pronto = { ano: lido.ano, eventos: lido.eventos, comparacao: c };
+
+          const alterados = c.alterados.map(function (a) {
+            const detalhe = a.mudou.map(function (campoMudou) {
+              return escaparTexto(NOMES_DOS_CAMPOS[campoMudou] + ': ' + (texto(a.antigo[campoMudou]) || 'vazio') +
+                                  ' → ' + (texto(a.novo[campoMudou]) || 'vazio'));
+            }).join('<br>');
+            return itemDaLista(a.novo, detalhe);
+          });
+
+          resultado.innerHTML = '' +
+            '<p class="imp-ano">Calendário de <strong>' + lido.ano + '</strong>' +
+              (anoNovo ? ' (ano novo, ainda sem eventos no site)' : '') +
+              (lido.ano !== anoAberto && !anoNovo ? ' (não é o ano aberto na tela)' : '') + '.</p>' +
+            '<div class="imp-resumo">' +
+              '<span class="imp-chip novo"><strong>' + c.novos.length + '</strong> ' + (c.novos.length === 1 ? 'novo' : 'novos') + '</span>' +
+              '<span class="imp-chip alterado"><strong>' + c.alterados.length + '</strong> ' + (c.alterados.length === 1 ? 'alterado' : 'alterados') + '</span>' +
+              '<span class="imp-chip removido"><strong>' + c.removidos.length + '</strong> ' + (c.removidos.length === 1 ? 'apagado' : 'apagados') + '</span>' +
+              '<span class="imp-chip"><strong>' + c.iguais.length + '</strong> sem mudança</span>' +
+            '</div>' +
+            grupoDaPrevia('Novos', c.novos.map(function (e) { return itemDaLista(e); }), c.novos.length <= 8) +
+            grupoDaPrevia('Alterados', alterados, c.alterados.length <= 8) +
+            grupoDaPrevia('Serão apagados', c.removidos.map(function (e) { return itemDaLista(e); }), true) +
+            (!muda
+              ? '<p class="evt-nota">A planilha está igual ao calendário do site. Não há nada para mudar.</p>'
+              : anoNovo
+                ? ''
+                : '<p class="evt-nota">Antes de gravar, uma cópia do calendário de ' + lido.ano +
+                  ' como está hoje é baixada neste aparelho, em Excel. Se precisar desfazer, é só importar essa cópia.</p>');
+
+          botao.hidden = !muda;
+          botao.disabled = !muda;
+          botao.className = 'ed-btn' + (c.removidos.length ? ' ed-btn-perigo' : '');
+          botao.textContent = c.removidos.length
+            ? 'Importar e apagar ' + c.removidos.length + (c.removidos.length === 1 ? ' evento' : ' eventos')
+            : 'Importar';
+        })
+        .catch(function (erro) {
+          resultado.innerHTML = '';
+          mostrarAviso(aviso, erro.message || 'Não foi possível ler a planilha.');
+        });
+    });
+
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      if (!pronto) return;
+      const p = pronto;
+      aviso.hidden = true;
+      botao.disabled = true;
+      botao.textContent = 'Baixando a cópia de segurança...';
+
+      baixarCopiaSeguranca(p.ano, 'antes-da-importacao')
+        .then(function () {
+          botao.textContent = 'Importando...';
+          return planilhaEnviar('importarAno', {
+            ano: p.ano,
+            eventos: p.eventos.map(function (e) {
+              return { id: e.id, data: e.data, horario: e.horario, tipo: e.tipo, evento: e.evento,
+                       local: e.local, publico: e.publico, responsavel: e.responsavel };
+            })
+          });
+        })
+        .then(function (r) {
+          receber(r);
+          janela.fechar();
+          const c = p.comparacao;
+          mensagemTopo = { erro: false, texto: 'Importação concluída no calendário de ' + p.ano + ': ' +
+            c.novos.length + (c.novos.length === 1 ? ' novo, ' : ' novos, ') +
+            c.alterados.length + (c.alterados.length === 1 ? ' alterado e ' : ' alterados e ') +
+            c.removidos.length + (c.removidos.length === 1 ? ' apagado.' : ' apagados.') };
+          anoAberto = p.ano;
+          mostrar = 'todos';
+          busca = '';
+          desenhar();
+        })
+        .catch(function (erro) {
+          if (erro && erro.tipo === 'acesso') return tratarErro(erro);
+          mostrarAviso(aviso, mensagemDeErro(erro));
+          botao.disabled = false;
+          botao.textContent = 'Tentar de novo';
+        });
+    });
   }
 
   /* ---------------- Início ---------------- */
