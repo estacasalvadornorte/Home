@@ -815,6 +815,16 @@ main {
   padding-right: 14px;
 }
 
+.prox-semana {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gray-600);
+  margin-bottom: 4px;
+}
+
 .prox-dia {
   display: block;
   font-family: "Source Serif 4", Georgia, serif;
@@ -1014,7 +1024,7 @@ main {
 
 .mes-item-data {
   flex-shrink: 0;
-  width: 56px;
+  width: 76px;
   font-size: 13.5px;
   font-weight: 600;
   color: var(--navy);
@@ -2014,7 +2024,7 @@ main {
 
 .evt-quando {
   flex-shrink: 0;
-  width: 54px;
+  width: 76px;
   font-size: 14px;
   font-weight: 600;
   color: var(--navy);

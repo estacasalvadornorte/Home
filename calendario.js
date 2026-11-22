@@ -211,6 +211,7 @@ function montarProximos() {
     return separador +
       '<button class="prox-item" data-idx="' + TODOS_EVENTOS.indexOf(e) + '">' +
         '<div class="prox-data tipo-' + classeTipo(e.tipo) + '">' +
+          '<span class="prox-semana">' + DIAS_SEMANA[d.getDay()] + '</span>' +
           '<span class="prox-dia">' + String(d.getDate()).padStart(2, '0') + '</span>' +
           '<span class="prox-mes">' + MESES_CURTOS[d.getMonth()] + '</span>' +
         '</div>' +
@@ -308,7 +309,7 @@ function montarMes() {
           '<span class="mes-item-data">' +
             String(d.getDate()).padStart(2, '0') + '/' +
             String(d.getMonth() + 1).padStart(2, '0') +
-            (e.horario ? '<span>' + escapar(e.horario) + '</span>' : '') +
+            '<span>' + DIAS_SEMANA[d.getDay()] + (e.horario ? ' &middot; ' + escapar(e.horario) : '') + '</span>' +
           '</span>' +
           '<span class="mes-item-barra tipo-' + classeTipo(e.tipo) + '"></span>' +
           '<span class="mes-item-texto">' +

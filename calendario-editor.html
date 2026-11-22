@@ -64,6 +64,7 @@
   const TIPOS = ['Reunião', 'Conferência', 'Treinamento', 'Atividade', 'Apresentação', 'Transmissão'];
   const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
                  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  const SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
   const DIAS_PLURAL = ['domingos', 'segundas-feiras', 'terças-feiras', 'quartas-feiras',
                        'quintas-feiras', 'sextas-feiras', 'sábados'];
   const POSICOES = [
@@ -301,7 +302,10 @@
             '<span class="evt-barra-tipo tipo-' + classeTipo(e.tipo) + '"></span>' +
             '<div class="evt-quando">' +
               '<strong>' + (p ? dois(p.dia) + '/' + dois(p.mes) : '--') + '</strong>' +
-              (e.horario ? '<span>' + escaparTexto(e.horario) + '</span>' : '') +
+              (p || e.horario
+                ? '<span>' + (p ? SEMANA[new Date(p.ano, p.mes - 1, p.dia).getDay()] : '') +
+                  (p && e.horario ? ' &middot; ' : '') + escaparTexto(e.horario || '') + '</span>'
+                : '') +
             '</div>' +
             '<div class="evt-texto">' +
               '<strong>' + escaparTexto(e.evento) + '</strong>' +
