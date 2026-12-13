@@ -401,6 +401,29 @@
     .ag-sessao-acoes { padding-top: 20px; border-top: 1px solid var(--cf-g200); }
     .ag-papel { padding: 34px 30px; }
 
+    /* ----- Aba Convites ----- */
+    .cv-sem { color: var(--cf-breve); font-weight: 600; }
+    .cv-item { display: flex; align-items: center; gap: 10px 16px; padding: 12px 0; border-bottom: 1px solid var(--cf-g100); }
+    .cv-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+    .cv-papel { font-size: 11.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--cf-gold); }
+    .cv-nome { font-size: 15px; line-height: 1.4; color: var(--cf-texto); }
+    .cv-nome small { font-size: 13px; color: var(--cf-g600); }
+    .cv-det { font-size: 12.5px; color: var(--cf-g600); }
+    .cv-marcas { display: flex; gap: 8px; flex-shrink: 0; }
+    .cv-marca { display: inline-flex; align-items: center; gap: 6px; appearance: none; background: #FFFFFF; border: 1px solid var(--cf-g200); border-radius: 999px; padding: 7px 13px; font-size: 13px; font-weight: 600; color: var(--cf-g600); cursor: pointer; }
+    .cv-marca:hover { border-color: var(--cf-navy); }
+    .cv-marca svg { width: 14px; height: 14px; stroke-width: 2.6; opacity: .3; }
+    .cv-marca.on svg { opacity: 1; }
+    .cv-marca.enviado.on { background: var(--cf-breve-bg); border-color: #EADCBF; color: var(--cf-breve); }
+    .cv-marca.confirmado.on { background: var(--cf-ok-bg); border-color: #CFE3D6; color: var(--cf-ok); }
+    .cv-falta { margin-top: 10px !important; font-size: 13px; color: var(--cf-g600); }
+    .cv-falta .cf-link { font-size: 13px; }
+
+    @media (max-width: 640px) {
+      .cv-item { flex-direction: column; align-items: stretch; }
+      .cv-marcas .cv-marca { flex: 1; justify-content: center; }
+    }
+
     /* ----- Folha da agenda (tela e impressão) ----- */
     .ag-folha { position: relative; font-family: "Inter", system-ui, sans-serif; color: #1F2937; max-width: 720px; margin: 0 auto; }
     .ag-folha * { box-sizing: border-box; }
@@ -514,6 +537,7 @@
       <nav class="cf-abas" aria-label="Seções da página">
         <button type="button" class="cf-aba ativa" data-aba="checklist">Checklist</button>
         <button type="button" class="cf-aba" data-aba="agendas">Agendas</button>
+        <button type="button" class="cf-aba" data-aba="convites">Convites</button>
         <button type="button" class="cf-aba" data-aba="sumo">Sumo Conselho</button>
         <button type="button" class="cf-aba" data-aba="manual">Manual</button>
         <button type="button" class="cf-aba" data-aba="edicao">Edição</button>
@@ -1111,6 +1135,7 @@ Total: </pre>
       let agAdd = false;       // escolha do tipo de item aberta
       let agTimer = null;
       let agPendente = null;   // sessão com digitação ainda não enviada
+      let cvFiltro = 'todos';  // filtro da aba Convites
 
       const elApp = document.getElementById('cf-app');
       const elManual = document.getElementById('cf-manual');
@@ -1827,7 +1852,7 @@ Total: </pre>
 
       function novoIdItem() { return 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
       function novoIdSessao() { return 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
-      function pessoaLimpa(x) { x = x || {}; return { nome: txt(x.nome).slice(0, 80), compl: txt(x.compl).slice(0, 120) }; }
+      function pessoaLimpa(x) { x = x || {}; return { nome: txt(x.nome).slice(0, 80), compl: txt(x.compl).slice(0, 120), conv: limparConv(x.conv) }; }
       function temPapel(lista, papel) { return lista.some(function (x) { return x[0] === papel; }); }
 
       function limparItem(i) {
@@ -1836,6 +1861,7 @@ Total: </pre>
         if (o.tipo === 'hino' && !temPapel(PAPEIS_HINO, o.papel)) o.papel = 'intermediario';
         if (o.tipo === 'oracao' && !temPapel(PAPEIS_ORACAO, o.papel)) o.papel = 'inicial';
         if (o.tipo !== 'orador') o.restante = false;
+        o.conv = limparConv(i.conv);
         return o;
       }
 
@@ -1906,7 +1932,7 @@ Total: </pre>
           preside: {}, dirige: {}, regente: {}, pianista: {}, regenteCoro: {}, pianistaCoro: {}, reconhecimentos: '',
           itens: s.itens.map(function (it) {
             return Object.assign({}, it, {
-              id: novoIdItem(), numero: '', nome: '', compl: '', tema: '', nomeCoro: '',
+              id: novoIdItem(), numero: '', nome: '', compl: '', tema: '', nomeCoro: '', conv: {},
               texto: it.tipo === 'ordenacoes' ? it.texto : ''
             });
           })
@@ -2573,10 +2599,167 @@ Total: </pre>
         }
       }
 
+      /* ================================================================
+         CONVITES
+         Cada nome preenchido nas agendas (oração, discurso, testemunho,
+         regente e pianista) vira um convite com Enviado e Confirmado.
+         As marcações ficam guardadas na própria agenda e só valem para
+         o nome que estava escrito quando foram feitas: trocou o nome,
+         o convite volta para pendente.
+         ================================================================ */
+      const PESSOAS_MUSICA = [['regente', 'Regente da congregação'], ['pianista', 'Pianista da congregação'],
+        ['regenteCoro', 'Regente do coro'], ['pianistaCoro', 'Pianista do coro']];
+      const FILTROS_CONVITE = [['todos', 'Todos'], ['enviar', 'Falta enviar'], ['confirmar', 'Falta confirmar'], ['confirmados', 'Confirmados']];
+
+      function limparConv(x) {
+        x = x || {};
+        return { nome: txt(x.nome).slice(0, 80), enviado: x.enviado === true, confirmado: x.confirmado === true };
+      }
+      function situacao(conv, nome) {
+        const n = txt(nome).trim();
+        const vale = !!(n && conv && conv.nome === n);
+        return { enviado: vale && conv.enviado, confirmado: vale && conv.confirmado };
+      }
+
+      function convitesDaSessao(a) {
+        const s = a.dados;
+        const rot = rotulosDe(s);
+        const lista = [];
+        const semNome = [];
+        s.itens.forEach(function (it) {
+          if (['oracao', 'orador', 'testemunho'].indexOf(it.tipo) < 0) return;
+          if (!it.nome.trim()) { semNome.push(rot[it.id]); return; }
+          let det = '';
+          if (it.tipo === 'orador') {
+            det = [it.tema.trim() ? 'Tema: ' + it.tema.trim() : '',
+              it.restante ? 'tempo restante' : (minutosNum(it.tempo) ? minutosNum(it.tempo) + ' min' : '')].filter(Boolean).join(' · ');
+          } else if (it.tipo === 'testemunho' && minutosNum(it.tempo)) {
+            det = minutosNum(it.tempo) + ' min';
+          }
+          lista.push({ alvo: 'i:' + it.id, papel: rot[it.id], nome: it.nome.trim(), compl: it.compl.trim(), det: det, sit: situacao(it.conv, it.nome) });
+        });
+        const temCoro = s.itens.some(function (x) { return x.tipo === 'hino' && x.coro; });
+        PESSOAS_MUSICA.forEach(function (p) {
+          const pes = s[p[0]];
+          if (!pes.nome.trim()) {
+            // O pianista do coro pode ser o mesmo da congregação; o regente do coro só falta se houver coro
+            if (p[0] === 'regente' || p[0] === 'pianista' || (p[0] === 'regenteCoro' && temCoro)) semNome.push(p[1]);
+            return;
+          }
+          lista.push({ alvo: 'p:' + p[0], papel: p[1], nome: pes.nome.trim(), compl: pes.compl.trim(), det: '', sit: situacao(pes.conv, pes.nome) });
+        });
+        return { lista: lista, semNome: semNome };
+      }
+
+      function passaFiltro(x) {
+        if (cvFiltro === 'enviar') return !x.sit.enviado;
+        if (cvFiltro === 'confirmar') return x.sit.enviado && !x.sit.confirmado;
+        if (cvFiltro === 'confirmados') return x.sit.confirmado;
+        return true;
+      }
+
+      function htmlConvites(c) {
+        if ((dados.versao || 0) < 4) {
+          return '<div class="cf-alerta ag-alerta"><strong>Falta atualizar o script da planilha da conferência.</strong> ' +
+            'Os convites precisam do Codigo.gs na versão 4.</div>';
+        }
+        const sessoes = agendasDe(c.id);
+        if (!sessoes.length) {
+          return '<div class="cf-vazio">Os convites aparecem aqui à medida que os nomes são preenchidos nas agendas.' +
+            '<div class="cf-acoes" style="justify-content:center"><button type="button" class="cf-btn" data-acao="cv-ir-agendas">Ir para as agendas</button></div></div>';
+        }
+        const grupos = sessoes.map(function (a) { const g = convitesDaSessao(a); g.a = a; return g; });
+        let total = 0, enviados = 0, confirmados = 0, semNome = 0;
+        const conta = { todos: 0, enviar: 0, confirmar: 0, confirmados: 0 };
+        grupos.forEach(function (g) {
+          semNome += g.semNome.length;
+          g.lista.forEach(function (x) {
+            total++;
+            if (x.sit.enviado) enviados++;
+            if (x.sit.confirmado) confirmados++;
+            conta.todos++;
+            if (!x.sit.enviado) conta.enviar++;
+            else if (!x.sit.confirmado) conta.confirmar++;
+            else conta.confirmados++;
+          });
+        });
+        const pct = total ? Math.round(confirmados * 100 / total) : 0;
+
+        let h = '<div class="cf-prog"><div class="cf-prog-nums"><span>' + plural(total, 'convite', 'convites') + ' · ' +
+          plural(enviados, 'enviado', 'enviados') + ' · ' + plural(confirmados, 'confirmado', 'confirmados') + '</span>' +
+          (semNome ? '<span class="cv-sem">' + plural(semNome, 'parte ainda sem nome', 'partes ainda sem nome') + '</span>' : '') + '</div>' +
+          '<div class="cf-barra" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><span style="width:' + pct + '%"></span></div></div>';
+
+        h += '<div class="cf-chips" data-faixa="convites" role="group" aria-label="Filtrar convites">' +
+          FILTROS_CONVITE.map(function (f) {
+            return '<button type="button" class="cf-chip' + (cvFiltro === f[0] ? ' ativo' : '') + '" data-acao="cv-filtro" data-filtro="' + f[0] + '">' +
+              f[1] + ' (' + conta[f[0]] + ')</button>';
+          }).join('') + '</div>';
+
+        let algum = false;
+        grupos.forEach(function (g) {
+          const s = g.a.dados;
+          const visiveis = g.lista.filter(passaFiltro);
+          const mostrarFalta = cvFiltro === 'todos' && g.semNome.length;
+          if (!visiveis.length && !mostrarFalta) return;
+          algum = true;
+          const nConf = g.lista.filter(function (x) { return x.sit.confirmado; }).length;
+          h += '<section class="cf-grupo"><header class="cf-grupo-cab"><h3>' + esc(s.titulo.trim() || 'Sessão sem nome') + '</h3>' +
+            '<span class="' + (g.lista.length && nConf === g.lista.length && !g.semNome.length ? 'ok' : '') + '">' +
+            esc(diaDaSessao(s).toLowerCase() + (horaFolha(s.inicio) ? ' ' + horaFolha(s.inicio) : '')) + ' · ' +
+            (g.lista.length ? nConf + ' de ' + g.lista.length + (g.lista.length === 1 ? ' confirmado' : ' confirmados') : 'nenhum nome ainda') + '</span></header>';
+          h += visiveis.map(function (x) { return htmlConvite(g.a, x); }).join('');
+          if (mostrarFalta) {
+            // Junta as partes repetidas: "Testemunho (3)"
+            const vezes = {};
+            g.semNome.forEach(function (n) { vezes[n] = (vezes[n] || 0) + 1; });
+            const faltam = Object.keys(vezes).map(function (n) { return vezes[n] > 1 ? n + ' (' + vezes[n] + ')' : n; });
+            h += '<p class="cv-falta">Ainda sem nome: ' + esc(faltam.join(', ')) + '. ' +
+              '<button type="button" class="cf-link" data-acao="cv-preencher" data-sessao="' + esc(g.a.sessao) + '">Preencher na agenda</button></p>';
+          }
+          h += '</section>';
+        });
+        if (!algum) {
+          h += '<div class="cf-vazio">' + (cvFiltro === 'todos' ? 'Nenhum nome preenchido ainda nas agendas.' : 'Nenhum convite neste filtro.') + '</div>';
+        }
+        return h;
+      }
+
+      function htmlConvite(a, x) {
+        const marca = function (campo, rotulo) {
+          const on = x.sit[campo];
+          return '<button type="button" class="cv-marca ' + campo + (on ? ' on' : '') + '" data-acao="cv-marca" data-sessao="' + esc(a.sessao) + '" ' +
+            'data-alvo="' + esc(x.alvo) + '" data-campo="' + campo + '" aria-pressed="' + on + '">' + ICON.check + rotulo + '</button>';
+        };
+        return '<div class="cv-item">' +
+          '<div class="cv-txt"><span class="cv-papel">' + esc(x.papel) + '</span>' +
+            '<span class="cv-nome">' + esc(x.nome) + (x.compl ? ' <small>· ' + esc(x.compl) + '</small>' : '') + '</span>' +
+            (x.det ? '<span class="cv-det">' + esc(x.det) + '</span>' : '') + '</div>' +
+          '<div class="cv-marcas">' + marca('enviado', 'Enviado') + marca('confirmado', 'Confirmado') + '</div>' +
+          '</div>';
+      }
+
+      // Confirmado já conta como enviado; desmarcar o envio tira a confirmação
+      function cvMarcar(c, sessao, alvo, campo) {
+        salvarAgendaPendente();
+        const a = acharAgenda(c.id, sessao);
+        if (!a) return;
+        const s = a.dados;
+        const dono = alvo.slice(0, 2) === 'i:' ? s.itens.filter(function (x) { return x.id === alvo.slice(2); })[0] : s[alvo.slice(2)];
+        if (!dono || !dono.nome.trim()) return;
+        const sit = situacao(dono.conv, dono.nome);
+        const novo = { nome: dono.nome.trim(), enviado: sit.enviado, confirmado: sit.confirmado };
+        novo[campo] = !sit[campo];
+        if (campo === 'confirmado' && novo.confirmado) novo.enviado = true;
+        if (campo === 'enviado' && !novo.enviado) novo.confirmado = false;
+        dono.conv = novo;
+        gravarAgenda(a);
+      }
+
       /* ---------- Desenho da página ---------- */
       function abaAtual() {
         const h = location.hash.replace(/^#/, '');
-        return ['agendas', 'sumo', 'manual', 'edicao'].indexOf(h) >= 0 ? h : 'checklist';
+        return ['agendas', 'convites', 'sumo', 'manual', 'edicao'].indexOf(h) >= 0 ? h : 'checklist';
       }
       function irPara(aba) {
         const alvo = aba === 'checklist' ? '' : aba;
@@ -2611,6 +2794,7 @@ Total: </pre>
           const c = confAtual();
           h += htmlCab(c);
           if (aba === 'sumo') { h += htmlSumo(c); elQuadro.innerHTML = htmlImpressao(c); }
+          else if (aba === 'convites') h += htmlConvites(c);
           else if (aba === 'agendas') {
             h += htmlAgendas(c);
             const sessaoAberta = dados.versao >= 4 ? sessaoAtual(c) : null;
@@ -2812,6 +2996,20 @@ Total: </pre>
             break;
           case 'filtro':
             filtroResp = alvo.dataset.resp || ''; render();
+            break;
+          case 'cv-filtro':
+            cvFiltro = alvo.dataset.filtro || 'todos';
+            render();
+            break;
+          case 'cv-marca':
+            if (c) { cvMarcar(c, alvo.dataset.sessao, alvo.dataset.alvo, alvo.dataset.campo); render(); }
+            break;
+          case 'cv-preencher':
+            if (c) { agSel[c.id] = alvo.dataset.sessao; agVer = false; }
+            irPara('agendas');
+            break;
+          case 'cv-ir-agendas':
+            irPara('agendas');
             break;
           case 'ag-sessao':
             salvarAgendaPendente();
