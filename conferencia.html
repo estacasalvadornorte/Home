@@ -402,28 +402,46 @@
     .ag-papel { padding: 34px 30px; }
 
     /* ----- Folha da agenda (tela e impressão) ----- */
-    .ag-folha { font-family: "Inter", system-ui, sans-serif; color: #1F2937; max-width: 720px; margin: 0 auto; }
+    .ag-folha { position: relative; font-family: "Inter", system-ui, sans-serif; color: #1F2937; max-width: 720px; margin: 0 auto; }
     .ag-folha * { box-sizing: border-box; }
-    .ag-f-cab { text-align: center; padding-bottom: 12px; margin-bottom: 12px; border-bottom: 2px solid #B8934A; }
+    .ag-folha > * { position: relative; z-index: 1; }
+    .ag-folha > .ag-f-marca { position: absolute; z-index: 0; inset: 0; margin: auto; width: 58%; max-width: 420px; height: auto; opacity: .07; pointer-events: none; }
+    .ag-f-cab { text-align: center; padding-bottom: 12px; margin-bottom: 4px; border-bottom: 2px solid #B8934A; }
     .ag-f-estaca { display: block; font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #B8934A; }
     .ag-f-conf { display: block; margin-top: 2px; font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: #5B6573; }
-    .ag-folha .ag-f-cab h1 { font-family: "Source Serif 4", Georgia, serif; font-size: 24px; font-weight: 600; line-height: 1.2; color: #1B3A5C; margin: 6px 0 2px; }
-    .ag-folha .ag-f-cab p { font-size: 13.5px; color: #5B6573; margin: 0; }
-    .ag-f-tab { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.4; }
-    .ag-f-tab th { width: 31%; padding: 5px 12px 5px 0; text-align: left; vertical-align: top; font-weight: 600; color: #1B3A5C; }
-    .ag-f-tab td { padding: 5px 0; vertical-align: top; }
-    .ag-f-tab td.ag-f-hora { width: 48px; padding-left: 8px; text-align: right; font-size: 11.5px; color: #8A93A0; font-variant-numeric: tabular-nums; }
-    .ag-f-tab tr + tr > * { border-top: 1px solid #EEF0F3; }
-    .ag-f-tab tr.ag-f-div > td { padding: 3px 0 0; border-top: 0; border-bottom: 1.5px dashed #C9B07A; }
-    .ag-f-tab tr.ag-f-div + tr > * { border-top: 0; padding-top: 7px; }
-    .ag-folha .ag-f-sec { font-family: "Inter", system-ui, sans-serif; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #B8934A; margin: 16px 0 2px; padding-bottom: 4px; border-bottom: 1px solid #D9DEE5; }
-    .ag-f-det { display: block; margin-top: 1px; font-size: 12px; color: #5B6573; white-space: pre-wrap; }
-    .ag-f-coro { display: inline-block; margin-left: 8px; padding: 0 6px; border-radius: 4px; background: #F6EFE1; color: #8A6A2F; font-size: 11px; font-weight: 600; line-height: 1.6; vertical-align: 1px; }
-    .ag-f-linha { display: inline-block; width: 68%; height: 1.05em; border-bottom: 1px solid #9AA3AF; vertical-align: bottom; }
-    .ag-f-det .ag-f-linha { width: 34%; }
-    .ag-f-freq { display: flex; flex-wrap: wrap; gap: 10px 24px; margin-top: 10px; font-size: 13px; }
+    .ag-folha .ag-f-cab h1 { font-family: "Source Serif 4", Georgia, serif; font-size: 24px; font-weight: 600; line-height: 1.2; color: #1B3A5C; margin: 6px 0 3px; }
+    .ag-folha .ag-f-cab p { font-size: 13px; color: #374151; margin: 0; line-height: 1.5; }
+    .ag-folha .ag-f-cab p.ag-f-end { font-size: 12px; color: #5B6573; }
+
+    /* Cabeçalho em grade: todas as células com a mesma altura */
+    .ag-f-grade { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; }
+    .ag-f-campo { min-height: 44px; padding: 6px 0 5px; border-bottom: 1px solid #E6E9EE; }
+    .ag-f-campo.largo { grid-column: 1 / -1; }
+    .ag-f-campo > span { display: block; font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #8A93A0; line-height: 1.3; }
+    .ag-f-campo > div { font-size: 13px; line-height: 1.45; min-height: 19px; }
+
+    .ag-folha .ag-f-sec { font-family: "Inter", system-ui, sans-serif; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #B8934A; margin: 16px 0 0; padding-bottom: 5px; border-bottom: 1.5px solid #1B3A5C; }
+
+    /* Programa: colunas fixas e linhas da mesma altura */
+    .ag-f-prog { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12.5px; line-height: 1.35; }
+    .ag-f-prog th { padding: 6px 8px 5px 0; text-align: left; font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #8A93A0; border-bottom: 1px solid #D9DEE5; }
+    .ag-f-prog td { height: 30px; padding: 5px 8px 5px 0; vertical-align: middle; border-bottom: 1px solid #E6E9EE; }
+    .ag-f-prog td:first-child { font-weight: 600; color: #1B3A5C; }
+    .ag-f-prog .c-parte { width: 25%; }
+    .ag-f-prog .c-quem { width: 36%; }
+    .ag-f-prog .c-tema { width: 17%; }
+    .ag-f-prog .c-tempo { width: 9%; }
+    .ag-f-prog .c-hora { width: 13%; }
+    .ag-f-prog .ag-f-num { padding-right: 0; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; color: #374151; }
+    .ag-f-prog th.ag-f-num { color: #8A93A0; }
+    .ag-f-prog tr.apos-linha > td { border-top: 1.5px dashed #C9B07A; }
+    .ag-f-compl { color: #5B6573; }
+    .ag-f-coro { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 4px; background: #F6EFE1; color: #8A6A2F; font-size: 10.5px; font-weight: 600; line-height: 1.6; vertical-align: 1px; }
+    .ag-f-linha { display: block; width: 92%; height: 15px; border-bottom: 1px solid #A7AFBA; }
+    .ag-f-num .ag-f-linha { width: 100%; }
+    .ag-f-freq { display: flex; flex-wrap: wrap; gap: 10px 26px; margin-top: 12px; font-size: 13px; }
     .ag-f-freq div { display: flex; align-items: flex-end; gap: 8px; }
-    .ag-f-freq i { display: inline-block; width: 64px; height: 1.1em; border-bottom: 1px solid #9AA3AF; }
+    .ag-f-freq i { display: inline-block; width: 64px; height: 1.1em; border-bottom: 1px solid #A7AFBA; }
 
     @media (max-width: 640px) {
       .ag-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -432,7 +450,8 @@
       .ag-item { padding: 6px 8px 12px 11px; }
       .ag-item-botoes button { width: 32px; }
       .ag-papel { padding: 20px 14px; }
-      .ag-f-tab th { width: 36%; }
+      .ag-f-grade { grid-template-columns: 1fr; }
+      .ag-f-prog .ag-f-num { white-space: normal; }
       .ag-copiar { flex-direction: column; }
     }
 
@@ -457,7 +476,8 @@
       .ag-folha, .ag-folha * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .ag-folha { max-width: none; }
       .ag-folha + .ag-folha { break-before: page; page-break-before: always; }
-      .ag-f-tab tr { break-inside: avoid; page-break-inside: avoid; }
+      .ag-f-prog tr { break-inside: avoid; page-break-inside: avoid; }
+      .ag-folha { min-height: 250mm; }
       .qd, .qd * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .qd-grade { grid-template-columns: 1fr 1fr !important; gap: 8px; }
       .qd-cab { padding-bottom: 9px; margin-bottom: 10px; }
@@ -994,7 +1014,8 @@ Total: </pre>
       const UNIDADES = [['semanas', 'semanas antes'], ['antes', 'dias antes'], ['depois', 'dias depois']];
 
       // Agendas
-      const MIN_HINO = 4;   // minutos de cada hino cantado entre os discursos
+      const MIN_HINO = 5;   // minutos de cada hino cantado entre os discursos
+      const ENDERECO_PADRAO = 'R. Silveira Martins, 460 - Cabula, Salvador - BA, 41150-000';
       const TIPOS_ITEM = [['hino', 'Hino'], ['oracao', 'Oração'], ['orador', 'Orador'], ['testemunho', 'Testemunho'],
         ['apoios', 'Apoios e desobrigações'], ['ordenacoes', 'Ordenações ao sacerdócio'], ['livre', 'Item livre'], ['divisor', 'Linha divisória']];
       const PAPEIS_HINO = [['preludio', 'Prelúdio'], ['inicial', 'Hino inicial'], ['intermediario', 'Hino intermediário'], ['especial', 'Hino especial'], ['final', 'Hino final']];
@@ -1822,6 +1843,7 @@ Total: </pre>
         const tipos = TIPOS_ITEM.map(function (t) { return t[0]; });
         return {
           titulo: txt(o.titulo).slice(0, 100),
+          local: o.local == null ? ENDERECO_PADRAO : txt(o.local).slice(0, 160),
           dia: ['-1', '0', '1'].indexOf(String(o.dia)) >= 0 ? Number(o.dia) : 0,
           preludio: txt(o.preludio).slice(0, 5),
           inicio: txt(o.inicio).slice(0, 5),
@@ -2179,6 +2201,7 @@ Total: </pre>
           rotuloCampo('ag-d3 ag-m1', 'Prelúdio', entradaAg('preludio', s.preludio, 'time')) +
           rotuloCampo('ag-d3 ag-m1', 'Início', entradaAg('inicio', s.inicio, 'time')) +
           rotuloCampo('ag-d3 ag-m1', 'Término', entradaAg('termino', s.termino, 'time')) +
+          rotuloCampo('ag-d12', 'Endereço', entradaAg('local', s.local, 'text', ' maxlength="160" placeholder="Rua, número, bairro e cidade"')) +
           pessoa('preside', 'Preside', 'Chamado de quem preside', 'Ex.: Setenta de Área') +
           pessoa('dirige', 'Dirige', 'Chamado de quem dirige', 'Ex.: 2º Conselheiro da Estaca') +
           rotuloCampo('ag-d12', 'Reconhecimentos', '<textarea data-ag="reconhecimentos" rows="2" maxlength="600" placeholder="Autoridades e líderes presentes">' + esc(s.reconhecimentos) + '</textarea>') +
@@ -2311,6 +2334,13 @@ Total: </pre>
       function linhaEmBranco() { return '<span class="ag-f-linha"></span>'; }
       function textoOuLinha(v) { return txt(v).trim() ? esc(txt(v).trim()) : linhaEmBranco(); }
       function pessoaTexto(p) { return [txt(p.nome).trim(), txt(p.compl).trim()].filter(Boolean).join(' · '); }
+      // Nome em destaque e o chamado ou a ala em cinza
+      function pessoaFolha(p) {
+        const nome = txt(p.nome).trim();
+        const compl = txt(p.compl).trim();
+        if (!nome && !compl) return linhaEmBranco();
+        return esc(nome) + (nome && compl ? ' <span class="ag-f-compl">· ' + esc(compl) + '</span>' : (compl ? '<span class="ag-f-compl">' + esc(compl) + '</span>' : ''));
+      }
       function variasLinhas(v) {
         return txt(v).split('\n').map(function (x) { return x.trim(); }).filter(Boolean).map(esc).join('<br>');
       }
@@ -2325,63 +2355,77 @@ Total: </pre>
         const horas = [['Prelúdio', s.preludio], ['Início', s.inicio], ['Término', termino]]
           .filter(function (x) { return minutosDe(x[1]) != null; })
           .map(function (x) { return x[0] + ' ' + horaFolha(x[1]); }).join('   ·   ');
-        const linha = function (rotulo, conteudo, hora) {
-          return '<tr><th>' + rotulo + '</th><td>' + conteudo + '</td><td class="ag-f-hora">' + (hora || '') + '</td></tr>';
+        const campo = function (rotulo, conteudo, largo) {
+          return '<div class="ag-f-campo' + (largo ? ' largo' : '') + '"><span>' + rotulo + '</span><div>' + conteudo + '</div></div>';
         };
         const temCoro = s.itens.some(function (x) { return x.tipo === 'hino' && x.coro; });
+        const comCoro = temCoro || pessoaTexto(s.regenteCoro) || pessoaTexto(s.pianistaCoro);
 
         let h = '<article class="ag-folha">' +
+          '<img class="ag-f-marca" src="imagens/marca-dagua-cristo.png" alt="">' +
           '<header class="ag-f-cab">' +
             '<span class="ag-f-estaca">Estaca Salvador Brasil Norte</span>' +
             '<span class="ag-f-conf">Conferência da Estaca</span>' +
             '<h1>' + esc(s.titulo.trim() || 'Sessão') + '</h1>' +
             '<p>' + esc(diaDaSessao(s) + (data ? ', ' + data : '')) + '</p>' +
+            (s.local.trim() ? '<p class="ag-f-end">' + esc(s.local.trim()) + '</p>' : '') +
           '</header>' +
-          '<table class="ag-f-tab">' +
-            linha('Horário', horas ? esc(horas) : linhaEmBranco()) +
-            linha('Preside', textoOuLinha(pessoaTexto(s.preside))) +
-            linha('Dirige', textoOuLinha(pessoaTexto(s.dirige))) +
-            linha('Reconhecimentos', s.reconhecimentos.trim() ? variasLinhas(s.reconhecimentos) : linhaEmBranco()) +
-            (s.anuncios.trim() ? linha('Anúncios', variasLinhas(s.anuncios)) : '') +
-            linha('Regente da congregação', textoOuLinha(pessoaTexto(s.regente))) +
-            linha('Pianista da congregação', textoOuLinha(pessoaTexto(s.pianista))) +
-            (temCoro || pessoaTexto(s.regenteCoro) ? linha('Regente do coro', textoOuLinha(pessoaTexto(s.regenteCoro))) : '') +
-            (temCoro || pessoaTexto(s.pianistaCoro) ? linha('Pianista do coro', textoOuLinha(pessoaTexto(s.pianistaCoro))) : '') +
-          '</table>' +
+          '<div class="ag-f-grade">' +
+            campo('Horário', horas ? esc(horas) : linhaEmBranco(), true) +
+            campo('Preside', pessoaFolha(s.preside)) +
+            campo('Dirige', pessoaFolha(s.dirige)) +
+            campo('Reconhecimentos', s.reconhecimentos.trim() ? variasLinhas(s.reconhecimentos) : linhaEmBranco(), true) +
+            (s.anuncios.trim() ? campo('Anúncios', variasLinhas(s.anuncios), true) : '') +
+            campo('Regente da congregação', pessoaFolha(s.regente)) +
+            campo('Pianista da congregação', pessoaFolha(s.pianista)) +
+            (comCoro ? campo('Regente do coro', pessoaFolha(s.regenteCoro)) + campo('Pianista do coro', pessoaFolha(s.pianistaCoro)) : '') +
+          '</div>' +
           '<h2 class="ag-f-sec">Programa</h2>' +
-          '<table class="ag-f-tab ag-f-prog">';
+          '<table class="ag-f-prog"><colgroup><col class="c-parte"><col class="c-quem"><col class="c-tema"><col class="c-tempo"><col class="c-hora"></colgroup>' +
+          '<thead><tr><th>Parte</th><th>Quem</th><th>Tema</th><th class="ag-f-num">Tempo</th><th class="ag-f-num">Horário</th></tr></thead><tbody>';
 
+        let aposLinha = false;
         s.itens.forEach(function (it) {
-          if (it.tipo === 'divisor') { h += '<tr class="ag-f-div"><td colspan="3"></td></tr>'; return; }
+          if (it.tipo === 'divisor') { aposLinha = true; return; }
           const ti = t.itens[it.id];
-          const hora = t.completo && ti && ti.ini != null && (ehFala(it) || it.tipo === 'hino' || ti.min) ? relogio(ti.ini) : '';
-          let cont;
+          const noMeio = !!ti;
+          const hora = t.completo && ti && ti.ini != null && ti.min ? relogio(ti.ini) + ' a ' + relogio(ti.fim) : '';
+          let quem = '', tema = '', tempo = '', junto = false;
           if (it.tipo === 'hino') {
             const partes = [];
             if (it.numero.trim()) partes.push('nº ' + esc(it.numero.trim()));
             if (it.nome.trim()) partes.push(esc(it.nome.trim()));
-            cont = partes.length ? partes.join(' · ') : linhaEmBranco();
-            if (it.coro) cont += '<span class="ag-f-coro">' + esc(it.nomeCoro.trim() || 'Coro') + '</span>';
+            quem = (partes.length ? partes.join(' · ') : '') + (it.coro ? '<span class="ag-f-coro">' + esc(it.nomeCoro.trim() || 'Coro') + '</span>' : '');
+            if (!partes.length) quem = (it.coro ? '' : linhaEmBranco()) + quem;
+            junto = true;
+            if (noMeio) tempo = MIN_HINO + ' min';
           } else if (it.tipo === 'orador') {
-            const tempo = it.restante
-              ? 'Restante do tempo' + (t.completo && t.porRestante ? ' (' + t.porRestante + ' min)' : '')
-              : (minutosNum(it.tempo) ? minutosNum(it.tempo) + ' min' : '');
-            cont = textoOuLinha(pessoaTexto(it)) +
-              '<span class="ag-f-det">Tema: ' + textoOuLinha(it.tema) + (tempo ? '   ·   Tempo: ' + esc(tempo) : '') + '</span>';
+            quem = pessoaFolha(it);
+            tema = textoOuLinha(it.tema);
+            if (it.restante) tempo = t.completo && t.porRestante ? t.porRestante + ' min' : 'Restante';
+            else tempo = minutosNum(it.tempo) ? minutosNum(it.tempo) + ' min' : linhaEmBranco();
           } else if (it.tipo === 'testemunho') {
-            cont = textoOuLinha(pessoaTexto(it)) + (minutosNum(it.tempo) ? '<span class="ag-f-det">Tempo: ' + minutosNum(it.tempo) + ' min</span>' : '');
+            quem = pessoaFolha(it);
+            tempo = minutosNum(it.tempo) ? minutosNum(it.tempo) + ' min' : '';
           } else if (it.tipo === 'apoios') {
-            cont = textoOuLinha(pessoaTexto(it)) + '<span class="ag-f-det">Ver anexo</span>';
+            quem = pessoaFolha(it);
+            tema = 'Ver anexo';
           } else if (it.tipo === 'ordenacoes') {
-            cont = textoOuLinha(it.texto);
+            quem = textoOuLinha(it.texto);
+            junto = true;
           } else if (it.tipo === 'livre') {
-            cont = textoOuLinha(it.texto) + (minutosNum(it.tempo) ? '<span class="ag-f-det">Tempo: ' + minutosNum(it.tempo) + ' min</span>' : '');
+            quem = textoOuLinha(it.texto);
+            junto = true;
+            tempo = minutosNum(it.tempo) ? minutosNum(it.tempo) + ' min' : '';
           } else {
-            cont = textoOuLinha(pessoaTexto(it));
+            quem = pessoaFolha(it);
           }
-          h += linha(esc(rot[it.id]), cont, hora);
+          h += '<tr' + (aposLinha ? ' class="apos-linha"' : '') + '><td>' + esc(rot[it.id]) + '</td>' +
+            (junto ? '<td colspan="2">' + quem + '</td>' : '<td>' + quem + '</td><td>' + tema + '</td>') +
+            '<td class="ag-f-num">' + tempo + '</td><td class="ag-f-num">' + hora + '</td></tr>';
+          aposLinha = false;
         });
-        h += '</table>';
+        h += '</tbody></table>';
 
         const locais = s.frequencia.split(/[,;\n]/).map(function (x) { return x.trim(); })
           .filter(function (x) { return x && x.toLowerCase() !== 'total'; });
