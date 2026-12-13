@@ -25,6 +25,12 @@
   <style>
     [hidden] { display: none !important; }
 
+    /* Fontes do convite em imagem (só baixam quando um convite é aberto) */
+    @font-face { font-family: "Convite Script"; src: url("fontes/great-vibes-400.woff2") format("woff2"); font-weight: 400; font-display: block; }
+    @font-face { font-family: "Convite Sans"; src: url("fontes/montserrat-400.woff2") format("woff2"); font-weight: 400; font-display: block; }
+    @font-face { font-family: "Convite Sans"; src: url("fontes/montserrat-500.woff2") format("woff2"); font-weight: 500; font-display: block; }
+    @font-face { font-family: "Convite Sans"; src: url("fontes/montserrat-700.woff2") format("woff2"); font-weight: 700; font-display: block; }
+
     .cf {
       --cf-navy: var(--navy, #1B3A5C);
       --cf-navy-esc: var(--navy-dark, #12293F);
@@ -418,10 +424,44 @@
     .cv-marca.confirmado.on { background: var(--cf-ok-bg); border-color: #CFE3D6; color: var(--cf-ok); }
     .cv-falta { margin-top: 10px !important; font-size: 13px; color: var(--cf-g600); }
     .cv-falta .cf-link { font-size: 13px; }
+    .cv-marca.abrir { color: var(--cf-navy); border-color: var(--cf-navy); }
+    .cv-marca.abrir svg { opacity: 1; stroke-width: 2; }
+    .cv-marca.abrir:hover { background: var(--cf-navy); color: #FFFFFF; }
+
+    /* Janela do convite em imagem */
+    html.cv-travado, html.cv-travado body { overflow: hidden; }
+    .cv-modal { position: fixed; inset: 0; z-index: 900; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(17, 24, 39, .55); }
+    .cv-caixa { display: flex; flex-direction: column; width: 100%; max-width: 860px; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); background: #FFFFFF; border-radius: 12px; box-shadow: 0 18px 60px rgba(0, 0, 0, .3); overflow: hidden; }
+    .cv-cab { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--cf-g100); }
+    .cv-cab h3 { flex: 1; font-size: 18px; }
+    .cv-fechar { appearance: none; display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border: 0; border-radius: 8px; background: none; color: var(--cf-g600); cursor: pointer; }
+    .cv-fechar:hover { background: var(--cf-g100); color: var(--cf-navy); }
+    .cv-corpo { display: flex; gap: 22px; padding: 18px; overflow-y: auto; }
+    .cv-prev { position: relative; flex: 0 0 auto; width: min(360px, 46%); align-self: flex-start; }
+    .cv-prev canvas { display: block; width: 100%; height: auto; aspect-ratio: 1080 / 1350; border-radius: 6px; background: #FBF5E9; box-shadow: 0 2px 10px rgba(0, 0, 0, .12); }
+    .cv-prev-msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; color: var(--cf-g600); }
+    .cv-ajustes { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+    .cv-ajustes .ag-campo textarea { resize: vertical; }
+    .cv-trat { display: inline-flex; align-self: flex-start; border: 1px solid var(--cf-g200); border-radius: 999px; padding: 3px; }
+    .cv-trat button { appearance: none; border: 0; background: none; border-radius: 999px; padding: 6px 14px; font-size: 13.5px; font-weight: 600; color: var(--cf-g600); cursor: pointer; }
+    .cv-trat button[aria-pressed="true"] { background: var(--cf-navy); color: #FFFFFF; }
+    .cv-nota { font-size: 12.5px; color: var(--cf-g600); margin-top: -8px !important; }
+    .cv-acoes { display: flex; flex-wrap: wrap; gap: 10px; }
+    .cv-acoes .cf-btn { flex: 1; min-width: 150px; }
+    .cv-nota-envio { margin-top: -4px !important; }
+    .cv-modal .cv-marcas { border-top: 1px solid var(--cf-g100); padding-top: 14px; }
 
     @media (max-width: 640px) {
       .cv-item { flex-direction: column; align-items: stretch; }
       .cv-marcas .cv-marca { flex: 1; justify-content: center; }
+      .cv-modal { padding: 0; align-items: stretch; }
+      .cv-caixa { max-height: none; height: 100%; border-radius: 0; }
+      .cv-corpo { flex-direction: column; padding: 14px; gap: 16px; }
+      .cv-prev { width: 100%; max-width: 380px; align-self: center; }
+      /* No celular, os botões vêm logo abaixo da imagem */
+      .cv-acoes { order: -3; }
+      .cv-nota-envio { order: -2; }
+      .cv-modal .cv-marcas { order: -1; border-top: 0; padding-top: 0; padding-bottom: 14px; border-bottom: 1px solid var(--cf-g100); }
     }
 
     /* ----- Folha da agenda (tela e impressão) ----- */
@@ -482,7 +522,7 @@
     @page { size: A4; margin: 12mm; }
 
     @media print {
-      .site-header, .site-footer, .cf-abas, .cf-imprimir, .cf-aviso, .cf-status-linha, .cf-trocar, .cf-chips, .cf-sumo-acoes { display: none !important; }
+      .cv-modal, .site-header, .site-footer, .cf-abas, .cf-imprimir, .cf-aviso, .cf-status-linha, .cf-trocar, .cf-chips, .cf-sumo-acoes { display: none !important; }
       main { margin-top: 0 !important; }
       .page-hero { background: none !important; border: 0 !important; padding: 0 0 12px !important; }
       .container { max-width: none !important; padding: 0 !important; }
@@ -619,6 +659,7 @@
           </summary>
           <div class="cf-sec-corpo">
             <p>Cada sessão tem a sua agenda, montada pelo Secretário da Estaca na aba Agendas, que já calcula o tempo de cada parte e gera o PDF para impressão. O rascunho segue para revisão da presidência uma semana antes, e a impressão é feita na véspera.</p>
+            <p>Os convites saem da aba Convites, já no modelo da estaca e com os dados de cada agenda. Lá também se acompanha o que já foi enviado e confirmado.</p>
             <h4>Quem preside e quem dirige</h4>
             <table class="cf-tab">
               <thead><tr><th>Sessão</th><th>Preside</th><th>Dirige</th></tr></thead>
@@ -1002,6 +1043,9 @@ Total: </pre>
   <!-- Quadro do sumo conselho e agendas, usados só na impressão -->
   <div id="cf-quadro-print"></div>
 
+  <!-- Janela do convite em imagem (aba Convites) -->
+  <div id="cv-modal" class="cf cv-modal" hidden></div>
+
   <script src="componentes.js"></script>
 
   <script>
@@ -1046,7 +1090,7 @@ Total: </pre>
       const PAPEIS_HINO = [['preludio', 'Prelúdio'], ['inicial', 'Hino inicial'], ['intermediario', 'Hino intermediário'], ['especial', 'Hino especial'], ['final', 'Hino final']];
       const PAPEIS_ORACAO = [['inicial', 'Oração inicial'], ['final', 'Oração final']];
       const DIAS_SESSAO = [['-1', 'Sexta'], ['0', 'Sábado'], ['1', 'Domingo']];
-      const CAMPOS_ITEM = ['papel', 'numero', 'nome', 'compl', 'tema', 'tempo', 'nomeCoro', 'titulo', 'texto'];
+      const CAMPOS_ITEM = ['papel', 'numero', 'nome', 'compl', 'tema', 'ref', 'tempo', 'nomeCoro', 'titulo', 'texto'];
 
       const ICON = {
         check: '<svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>',
@@ -1056,7 +1100,8 @@ Total: </pre>
         x: '<svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>',
         lapis: '<svg viewBox="0 0 24 24"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
         imprimir: '<svg viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>',
-        atualizar: '<svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>'
+        atualizar: '<svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>',
+        imagem: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>'
       };
 
       /* ---------- Armazenamento no aparelho (cópia de trabalho) ---------- */
@@ -1932,7 +1977,7 @@ Total: </pre>
           preside: {}, dirige: {}, regente: {}, pianista: {}, regenteCoro: {}, pianistaCoro: {}, reconhecimentos: '',
           itens: s.itens.map(function (it) {
             return Object.assign({}, it, {
-              id: novoIdItem(), numero: '', nome: '', compl: '', tema: '', nomeCoro: '', conv: {},
+              id: novoIdItem(), numero: '', nome: '', compl: '', tema: '', ref: '', nomeCoro: '', conv: {},
               texto: it.tipo === 'ordenacoes' ? it.texto : ''
             });
           })
@@ -2324,7 +2369,8 @@ Total: </pre>
           campos = rotuloCampo('ag-d4', 'Qual oração', sel('papel', PAPEIS_ORACAO)) + nomeCompl('ag-d4', 'ag-d4', 'Nome', 'Chamado ou ala');
         } else if (it.tipo === 'orador') {
           campos = nomeCompl('ag-d6', 'ag-d6', 'Nome', 'Chamado ou ala') +
-            rotuloCampo('ag-d7', 'Tema', inp('tema', ' maxlength="120" placeholder="Livre"')) +
+            rotuloCampo('ag-d12', 'Tema', inp('tema', ' maxlength="120" placeholder="Livre"')) +
+            rotuloCampo('ag-d7', 'Referência do tema', inp('ref', ' maxlength="120" placeholder="Ex.: Irmã Kristin M. Yee"')) +
             minutos('ag-d2 ag-m1', it.restante) +
             caixa('restante', 'Tempo restante', 'ag-d3 ag-m1');
         } else if (it.tipo === 'testemunho') {
@@ -2735,7 +2781,9 @@ Total: </pre>
           '<div class="cv-txt"><span class="cv-papel">' + esc(x.papel) + '</span>' +
             '<span class="cv-nome">' + esc(x.nome) + (x.compl ? ' <small>· ' + esc(x.compl) + '</small>' : '') + '</span>' +
             (x.det ? '<span class="cv-det">' + esc(x.det) + '</span>' : '') + '</div>' +
-          '<div class="cv-marcas">' + marca('enviado', 'Enviado') + marca('confirmado', 'Confirmado') + '</div>' +
+          '<div class="cv-marcas">' +
+            '<button type="button" class="cv-marca abrir" data-acao="cv-abrir" data-sessao="' + esc(a.sessao) + '" data-alvo="' + esc(x.alvo) + '">' + ICON.imagem + 'Convite</button>' +
+            marca('enviado', 'Enviado') + marca('confirmado', 'Confirmado') + '</div>' +
           '</div>';
       }
 
@@ -2755,6 +2803,497 @@ Total: </pre>
         dono.conv = novo;
         gravarAgenda(a);
       }
+
+      /* ================================================================
+         CONVITE EM IMAGEM
+         Segue o modelo de convite da estaca: pintura no topo, faixa vinho
+         com o templo no meio e o texto em fundo creme. A imagem é desenhada
+         no próprio navegador, em 1080 × 1350, boa para o WhatsApp.
+         ================================================================ */
+      const CV = {
+        L: 1080, A: 1350, faixa: 27, raio: 58, fotoMin: 470, fotoMax: 780,
+        vinho: '#8A4D5E', borda: '#A4737C', creme: '#FBF5E9', ouro: '#C0924A', texto: '#222222', suave: '#383838', templo: '#CF907E',
+        fundo: 'imagens/convite-fundo.jpg',
+        foco: 0.46,   // ponto da pintura (de 0 a 1, de cima para baixo) que fica no meio da faixa da foto
+        conferencia: 'Conferência da Estaca Salvador Brasil Norte'
+      };
+      const TEMPLO_PATH = 'M50 5v7M47 30l3-18 3 18zM45 30h10v10H45zM42 40h16v14H42zM48 52v-5a2 2 0 0 1 4 0v5M22 54h56M25 54v34M75 54v34' +
+        'M45 88V77a5 5 0 0 1 10 0v11M31 82V71a3 3 0 0 1 6 0v11M63 82V71a3 3 0 0 1 6 0v11M15 88h70M19 93h62';
+      const NOME_FEMININO = /^(irmã|irma|sister|sra\.?|dona|dra\.?)\s/i;
+      const NOME_COM_TITULO = /^(irmã|irma|irmão|irmao|sister|brother|élder|elder|presidente|bispo|sr\.?|sra\.?|dona|dr\.?|dra\.?)\s/i;
+      // Sem título (Irmão, Irmã...), vai pela terminação do primeiro nome; a janela deixa trocar
+      function pareceFeminino(nome) {
+        const n = txt(nome).trim();
+        if (NOME_COM_TITULO.test(n)) return NOME_FEMININO.test(n);
+        return /a$/i.test(n.split(/\s+/)[0] || '');
+      }
+      let cvAberto = null;   // convite aberto na janela
+      let cvFundo = null;    // promessa da pintura
+      const URL_OBJ = window.URL;   // URL, neste arquivo, é o endereço da planilha
+      let cvFontes = null;   // promessa das fontes
+
+      function listaE(l) { return l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1]; }
+      function minutosTexto(n) { return n + (n === 1 ? ' minuto' : ' minutos'); }
+      function semRepetir(l) { return l.filter(function (x, i) { return x && l.indexOf(x) === i; }); }
+
+      function donoDoConvite(s, alvo) {
+        return alvo.slice(0, 2) === 'i:' ? s.itens.filter(function (x) { return x.id === alvo.slice(2); })[0] : s[alvo.slice(2)];
+      }
+
+      // Hinos da congregação (números) ou músicas do coro (nomes)
+      function hinosDe(s, doCoro) {
+        return s.itens.filter(function (x) { return x.tipo === 'hino' && x.coro === doCoro && (doCoro || x.papel !== 'preludio'); })
+          .map(function (x) {
+            const n = x.numero.trim();
+            const nome = x.nome.trim();
+            return doCoro ? (nome || (n ? 'Hino ' + n : '')) : (n || nome);
+          })
+          .filter(Boolean);
+      }
+
+      // Tudo o que vai escrito no convite, tirado da agenda
+      function baseConvite(c, a, alvo) {
+        const s = a.dados;
+        const dono = donoDoConvite(s, alvo);
+        if (!dono || !dono.nome.trim()) return null;
+        const sabado = paraData(c.sabado);
+        const d = sabado ? somarDias(sabado, s.dia) : null;
+        const b = {
+          tipo: '', titulo: '', acao: '', detalhes: [], papel: '',
+          quando: diaDaSessao(s) + (d ? ', ' + dia(d.getDate()) + ' de ' + MESES[d.getMonth()] + ' de ' + d.getFullYear() : ''),
+          hora: horaFolha(s.inicio), preludio: horaFolha(s.preludio), nome: dono.nome.trim()
+        };
+        if (alvo.slice(0, 2) === 'i:') {
+          b.papel = rotulosDe(s)[dono.id] || '';
+          if (dono.tipo === 'orador') {
+            b.tipo = 'discurso'; b.titulo = 'Convite para discurso'; b.acao = 'Discursar';
+            if (dono.tema.trim()) b.detalhes.push('Tema: ' + dono.tema.trim());
+            if (dono.ref.trim()) b.detalhes.push(dono.ref.trim());
+            const t = calcularTempos(s);
+            const min = dono.restante ? (t.completo ? t.porRestante : 0) : minutosNum(dono.tempo);
+            if (min) b.detalhes.push('Tempo: ' + minutosTexto(min));
+          } else if (dono.tipo === 'testemunho') {
+            b.tipo = 'testemunho'; b.titulo = 'Convite para testemunho'; b.acao = 'Prestar seu Testemunho';
+            if (minutosNum(dono.tempo)) b.detalhes.push('Tempo: ' + minutosTexto(minutosNum(dono.tempo)));
+          } else if (dono.tipo === 'oracao') {
+            b.tipo = 'oracao'; b.titulo = 'Convite para oração';
+            b.acao = dono.papel === 'final' ? 'Fazer a Oração Final' : 'Fazer a Oração Inicial';
+          } else {
+            return null;
+          }
+        } else {
+          const p = alvo.slice(2);
+          const coro = p === 'regenteCoro' || p === 'pianistaCoro';
+          const reger = p === 'regente' || p === 'regenteCoro';
+          b.papel = nomeNaLista(PESSOAS_MUSICA, p, '');
+          b.tipo = coro ? 'coro' : (reger ? 'regente' : 'piano');
+          b.titulo = reger ? 'Convite para reger' : 'Convite para tocar piano';
+          if (coro) {
+            b.acao = reger ? 'Reger o Coro' : 'Tocar o Piano para o Coro';
+            const coros = semRepetir(s.itens.filter(function (x) { return x.tipo === 'hino' && x.coro; }).map(function (x) { return x.nomeCoro.trim(); }));
+            if (coros.length) b.detalhes.push(listaE(coros));
+            const m = hinosDe(s, true);
+            if (m.length) b.detalhes.push((m.length === 1 ? 'Música: ' : 'Músicas: ') + listaE(m));
+          } else {
+            b.acao = reger ? 'Reger os Hinos' : 'Tocar o Piano';
+            const h = hinosDe(s, false);
+            if (h.length) b.detalhes.push((h.length === 1 ? 'Hino: ' : 'Hinos: ') + listaE(h));
+          }
+        }
+        return b;
+      }
+
+      function obsPadrao(b, fem) {
+        if (b.tipo === 'piano') return 'Favor confirmar presença e chegar a tempo do prelúdio' + (b.preludio ? ', às ' + b.preludio : '') + '.';
+        if (b.tipo === 'coro') return 'Favor confirmar presença e chegar 10 minutos antes de começar.';
+        return 'Favor confirmar presença e estar ' + (fem ? 'sentada' : 'sentado') + ' ao púlpito 10 minutos antes de começar.';
+      }
+
+      /* ---------- Desenho ---------- */
+      function prepararConvite() {
+        if (!cvFontes) {
+          cvFontes = Promise.all(['400 90px "Convite Script"', '400 30px "Convite Sans"', '500 24px "Convite Sans"', '700 30px "Convite Sans"']
+            .map(function (f) { return document.fonts && document.fonts.load ? document.fonts.load(f) : null; }))
+            .catch(function () { cvFontes = null; });
+        }
+        if (!cvFundo) {
+          cvFundo = new Promise(function (ok) {
+            const img = new Image();
+            img.onload = function () { ok(img); };
+            img.onerror = function () { cvFundo = null; ok(null); };
+            img.src = CV.fundo;
+          });
+        }
+        return Promise.all([cvFundo, cvFontes]).then(function (r) { return r[0]; });
+      }
+
+      function fonteCv(peso, tam) { return peso + ' ' + tam + 'px "Convite Sans", Montserrat, Arial, sans-serif'; }
+      function fonteScript(tam) { return '400 ' + tam + 'px "Convite Script", "Great Vibes", cursive'; }
+
+      // Parágrafo com trechos em negrito, quebrado em linhas que cabem na largura
+      function linhasRicas(ctx, trechos, tam, max) {
+        const palavras = [];
+        let atual = null;
+        let espaco = false;
+        trechos.forEach(function (r) {
+          r.t.split(/(\s+)/).forEach(function (p) {
+            if (!p) return;
+            if (/^\s+$/.test(p)) { atual = null; espaco = true; return; }
+            if (!atual) { atual = { partes: [], espaco: espaco && palavras.length > 0, w: 0 }; palavras.push(atual); espaco = false; }
+            ctx.font = fonteCv(r.b ? 700 : 400, tam);
+            const w = ctx.measureText(p).width;
+            atual.partes.push({ t: p, b: !!r.b, w: w });
+            atual.w += w;
+          });
+        });
+        ctx.font = fonteCv(400, tam);
+        const esp = ctx.measureText(' ').width;
+        const linhas = [];
+        let linha = null;
+        palavras.forEach(function (p) {
+          const extra = (linha && linha.palavras.length && p.espaco ? esp : 0) + p.w;
+          if (!linha || (linha.palavras.length && linha.w + extra > max)) {
+            linha = { palavras: [], w: 0 };
+            linhas.push(linha);
+            linha.palavras.push(Object.assign({}, p, { espaco: false }));
+            linha.w = p.w;
+          } else {
+            linha.palavras.push(p);
+            linha.w += extra;
+          }
+        });
+        return { linhas: linhas, esp: esp };
+      }
+
+      // Texto em maiúsculas com espaço entre as letras, como no modelo
+      function larguraEspacada(ctx, t, esp) {
+        let w = 0;
+        for (const ch of t) w += ctx.measureText(ch).width + esp;
+        return t ? w - esp : 0;
+      }
+      function linhasEspacadas(ctx, texto, esp, max) {
+        const linhas = [];
+        let linha = '';
+        texto.split(/\s+/).filter(Boolean).forEach(function (p) {
+          const teste = linha ? linha + ' ' + p : p;
+          if (linha && larguraEspacada(ctx, teste, esp) > max) { linhas.push(linha); linha = p; } else linha = teste;
+        });
+        if (linha) linhas.push(linha);
+        return linhas;
+      }
+      // Procura a menor largura que mantém o mesmo número de linhas, para não sobrar uma palavra sozinha
+      function equilibrar(quebra, max) {
+        const base = quebra(max);
+        const n = base.linhas ? base.linhas.length : base.length;
+        if (n < 2) return base;
+        let lo = max * 0.45, hi = max;
+        for (let i = 0; i < 12; i++) {
+          const meio = (lo + hi) / 2;
+          const r = quebra(meio);
+          if ((r.linhas ? r.linhas.length : r.length) > n) lo = meio; else hi = meio;
+        }
+        return quebra(hi);
+      }
+      function maiusculas(t) { return t.toUpperCase().replace(/(\d)H(\d*)/g, '$1h$2'); }
+
+      function blocosConvite(ctx, d, k, max) {
+        const blocos = [];
+        // Título
+        ctx.font = fonteCv(500, Math.round(24 * k));
+        blocos.push({ tipo: 'esp', fonte: fonteCv(500, Math.round(24 * k)), esp: 6 * k, cor: CV.suave, gap: 58 * k, lh: 34 * k,
+          linhas: equilibrar(function (w) { return linhasEspacadas(ctx, maiusculas(d.titulo), 6 * k, w); }, max) });
+        // Nome em letra cursiva; diminui se o nome for comprido
+        let tn = Math.round(92 * k);
+        ctx.font = fonteScript(tn);
+        while (tn > 40 && ctx.measureText(d.nome).width > max - 20) { tn -= 2; ctx.font = fonteScript(tn); }
+        blocos.push({ tipo: 'script', fonte: fonteScript(tn), cor: CV.ouro, gap: 30 * k + tn * 0.78, lh: 0, linhas: [d.nome] });
+        // Corpo, em três frases como no modelo
+        const tb = Math.round(30 * k);
+        const frases = [
+          [{ t: 'Gostaríamos de convidá-' + (d.fem ? 'la' : 'lo') + ' a ' }, { t: d.acao, b: true }],
+          [{ t: 'na ' + CV.conferencia + ',' }],
+          [{ t: 'na sessão de ' }, { t: d.quando, b: true }].concat(d.hora ? [{ t: ', às ' }, { t: d.hora, b: true }] : []).concat([{ t: '.' }])
+        ];
+        let primeira = true;
+        frases.forEach(function (f) {
+          const r = equilibrar(function (w) { return linhasRicas(ctx, f, tb, w); }, max);
+          blocos.push({ tipo: 'rico', tam: tb, esp: r.esp, cor: CV.texto, gap: primeira ? 40 * k + tn * 0.32 + tb : 45 * k, lh: 45 * k, linhas: r.linhas });
+          primeira = false;
+        });
+        // Tema, referência, tempo, hinos
+        const td = Math.round(29 * k);
+        d.detalhes.forEach(function (t, i) {
+          const r = equilibrar(function (w) { return linhasRicas(ctx, [{ t: t }], td, w); }, max);
+          blocos.push({ tipo: 'rico', tam: td, esp: r.esp, cor: CV.texto, gap: i ? 43 * k : 64 * k, lh: 43 * k, linhas: r.linhas });
+        });
+        // Observação
+        if (d.obs.trim()) {
+          const to = Math.round(19 * k);
+          ctx.font = fonteCv(500, to);
+          blocos.push({ tipo: 'esp', fonte: fonteCv(500, to), esp: 3.4 * k, cor: CV.suave, gap: (d.detalhes.length ? 50 : 58) * k, lh: 30 * k,
+            linhas: equilibrar(function (w) { return linhasEspacadas(ctx, maiusculas('Obs: ' + d.obs.trim()), 3.4 * k, w); }, max + 40) });
+        }
+        return blocos;
+      }
+
+      function alturaBlocos(blocos, k) {
+        return blocos.reduce(function (s, b) { return s + b.gap + Math.max(0, b.linhas.length - 1) * b.lh; }, 0) + 48 * k;
+      }
+
+      function desenharConvite(cv, d, img) {
+        const ctx = cv.getContext('2d');
+        const L = CV.L, A = CV.A, max = 900;
+        cv.width = L; cv.height = A;
+        const abaixoDaFaixa = CV.faixa / 2 + CV.raio;   // do fim da foto até o pé do círculo
+
+        // Monta o texto; se não couber com a foto no tamanho mínimo, diminui um pouco as letras
+        let k = 1, blocos, h;
+        for (let i = 0; i < 8; i++) {
+          blocos = blocosConvite(ctx, d, k, max);
+          h = alturaBlocos(blocos, k);
+          if (A - abaixoDaFaixa - h >= CV.fotoMin) break;
+          k *= 0.94;
+        }
+        const foto = Math.round(Math.max(CV.fotoMin, Math.min(CV.fotoMax, A - abaixoDaFaixa - h)));
+        const folga = Math.max(0, A - foto - abaixoDaFaixa - h);
+
+        // Fundo creme e pintura
+        ctx.fillStyle = CV.creme;
+        ctx.fillRect(0, 0, L, A);
+        if (img) {
+          const sw = img.naturalWidth;
+          const sh = Math.min(img.naturalHeight, foto * sw / L);
+          const sy = Math.max(0, Math.min(img.naturalHeight - sh, img.naturalHeight * CV.foco - sh / 2));
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, 0, sy, sw, sh, 0, 0, L, foto);
+        } else {
+          const g = ctx.createLinearGradient(0, 0, 0, foto);
+          g.addColorStop(0, '#F3E3C3'); g.addColorStop(1, '#D9B98A');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, L, foto);
+        }
+
+        // Faixa vinho com o templo no círculo
+        ctx.fillStyle = CV.vinho;
+        ctx.fillRect(0, foto, L, CV.faixa);
+        const cx = L / 2, cy = foto + CV.faixa / 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, CV.raio, 0, Math.PI * 2);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = CV.borda;
+        ctx.stroke();
+        ctx.save();
+        const esc = 0.86;
+        ctx.translate(cx - 50 * esc, cy - 50 * esc);
+        ctx.scale(esc, esc);
+        ctx.lineWidth = 2.7;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = CV.templo;
+        ctx.stroke(new Path2D(TEMPLO_PATH));
+        ctx.restore();
+
+        // Texto
+        let y = foto + abaixoDaFaixa + folga / 2;
+        ctx.textBaseline = 'alphabetic';
+        blocos.forEach(function (b) {
+          y += b.gap;
+          b.linhas.forEach(function (linha, i) {
+            if (i) y += b.lh;
+            ctx.fillStyle = b.cor;
+            if (b.tipo === 'script') {
+              ctx.font = b.fonte;
+              ctx.textAlign = 'center';
+              ctx.fillText(linha, cx, y);
+            } else if (b.tipo === 'esp') {
+              ctx.font = b.fonte;
+              ctx.textAlign = 'left';
+              let x = cx - larguraEspacada(ctx, linha, b.esp) / 2;
+              for (const ch of linha) { ctx.fillText(ch, x, y); x += ctx.measureText(ch).width + b.esp; }
+            } else {
+              ctx.textAlign = 'left';
+              let x = cx - linha.w / 2;
+              linha.palavras.forEach(function (p) {
+                if (p.espaco) x += b.esp;
+                p.partes.forEach(function (pt) {
+                  ctx.font = fonteCv(pt.b ? 700 : 400, b.tam);
+                  ctx.fillText(pt.t, x, y);
+                  x += pt.w;
+                });
+              });
+            }
+          });
+        });
+      }
+
+      /* ---------- Janela ---------- */
+      const elCv = document.getElementById('cv-modal');
+
+      function confDoConvite() {
+        return cvAberto ? dados.conferencias.filter(function (x) { return x.id === cvAberto.conf; })[0] || null : null;
+      }
+
+      function abrirConvite(c, sessao, alvo) {
+        salvarAgendaPendente();
+        const a = acharAgenda(c.id, sessao);
+        const b = a ? baseConvite(c, a, alvo) : null;
+        if (!b) return;
+        const fem = pareceFeminino(b.nome);
+        cvAberto = { conf: c.id, sessao: sessao, alvo: alvo, b: b, nome: b.nome, fem: fem, obs: obsPadrao(b, fem), obsMexida: false, blob: null, versao: 0 };
+        const compartilha = !!(navigator.canShare && window.File);
+        elCv.innerHTML =
+          '<div class="cv-caixa" role="dialog" aria-modal="true" aria-labelledby="cv-titulo">' +
+            '<div class="cv-cab"><h3 id="cv-titulo">Convite · ' + esc(b.papel || b.titulo) + '</h3>' +
+              '<button type="button" class="cv-fechar" data-cv="fechar" aria-label="Fechar">' + ICON.x + '</button></div>' +
+            '<div class="cv-corpo">' +
+              '<div class="cv-prev"><canvas id="cv-canvas" width="1080" height="1350" aria-label="Prévia do convite"></canvas>' +
+                '<span class="cv-prev-msg" id="cv-prev-msg">Preparando o convite...</span></div>' +
+              '<div class="cv-ajustes">' +
+                '<label class="ag-campo"><span>Nome no convite</span><input id="cv-nome" maxlength="80" value="' + esc(b.nome) + '"></label>' +
+                '<p class="cv-nota">Muda só a imagem. O nome na agenda continua como está.</p>' +
+                '<div class="cv-trat" role="group" aria-label="Tratamento">' +
+                  '<button type="button" data-cv="fem" data-v="0" aria-pressed="' + !fem + '">Convidá-lo</button>' +
+                  '<button type="button" data-cv="fem" data-v="1" aria-pressed="' + fem + '">Convidá-la</button></div>' +
+                '<label class="ag-campo"><span>Observação</span><textarea id="cv-obs" rows="3" maxlength="200">' + esc(cvAberto.obs) + '</textarea></label>' +
+                '<div class="cv-acoes">' +
+                  (compartilha ? '<button type="button" class="cf-btn cf-btn-sol" data-cv="enviar" disabled>Enviar</button>' : '') +
+                  '<button type="button" class="cf-btn' + (compartilha ? '' : ' cf-btn-sol') + '" data-cv="baixar" disabled>Baixar imagem</button></div>' +
+                (compartilha ? '<p class="cv-nota cv-nota-envio">Ao enviar por aqui, o convite já fica marcado como Enviado.</p>' : '') +
+                '<div class="cv-marcas" id="cv-marcas"></div>' +
+              '</div>' +
+            '</div>' +
+          '</div>';
+        elCv.hidden = false;
+        document.documentElement.classList.add('cv-travado');
+        marcasConvite();
+        desenharAberto();
+        const fechar = elCv.querySelector('[data-cv="fechar"]');
+        if (fechar) fechar.focus({ preventScroll: true });
+      }
+
+      function fecharConvite() {
+        if (!cvAberto) return;
+        cvAberto = null;
+        elCv.hidden = true;
+        elCv.innerHTML = '';
+        document.documentElement.classList.remove('cv-travado');
+      }
+
+      function desenharAberto() {
+        if (!cvAberto) return;
+        const v = ++cvAberto.versao;
+        const botoes = elCv.querySelectorAll('[data-cv="enviar"], [data-cv="baixar"]');
+        botoes.forEach(function (x) { x.disabled = true; });
+        prepararConvite().then(function (img) {
+          if (!cvAberto || v !== cvAberto.versao) return;
+          const cv = document.getElementById('cv-canvas');
+          const d = Object.assign({}, cvAberto.b, { nome: cvAberto.nome.trim() || cvAberto.b.nome, fem: cvAberto.fem, obs: cvAberto.obs });
+          desenharConvite(cv, d, img);
+          const msg = document.getElementById('cv-prev-msg');
+          if (msg) msg.hidden = true;
+          // A imagem fica pronta antes do clique: o celular só deixa compartilhar logo após o toque
+          cv.toBlob(function (blob) {
+            if (!cvAberto || v !== cvAberto.versao) return;
+            cvAberto.blob = blob;
+            botoes.forEach(function (x) { x.disabled = !blob; });
+          }, 'image/jpeg', 0.92);
+        });
+      }
+
+      // Nome do arquivo sem acentos: alguns navegadores trocam nomes acentuados por "download"
+      function nomeArquivoConvite() {
+        const limpo = function (t) {
+          return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/º/g, 'o').replace(/ª/g, 'a')
+            .replace(/[^\w .,()-]+/g, '').replace(/\s+/g, ' ').trim();
+        };
+        return limpo('Convite ' + (cvAberto.b.papel || '') + ' - ' + (cvAberto.nome.trim() || cvAberto.b.nome)) + '.jpg';
+      }
+
+      function baixarConvite() {
+        if (!cvAberto || !cvAberto.blob) return;
+        const url = URL_OBJ.createObjectURL(cvAberto.blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = nomeArquivoConvite();
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(function () { URL_OBJ.revokeObjectURL(url); }, 4000);
+      }
+
+      function enviarConvite() {
+        if (!cvAberto || !cvAberto.blob) return;
+        const arquivo = new File([cvAberto.blob], nomeArquivoConvite(), { type: 'image/jpeg' });
+        if (!(navigator.canShare && navigator.canShare({ files: [arquivo] }))) { baixarConvite(); return; }
+        const quem = { conf: cvAberto.conf, sessao: cvAberto.sessao, alvo: cvAberto.alvo };
+        navigator.share({ files: [arquivo] }).then(function () {
+          marcarEnviado(quem);
+        }).catch(function (e) {
+          if (e && e.name !== 'AbortError') avisar('Não deu para enviar daqui. Use Baixar imagem.');
+        });
+      }
+
+      function marcarEnviado(quem) {
+        const c = dados.conferencias.filter(function (x) { return x.id === quem.conf; })[0];
+        const a = c ? acharAgenda(c.id, quem.sessao) : null;
+        const dono = a ? donoDoConvite(a.dados, quem.alvo) : null;
+        if (!dono || situacao(dono.conv, dono.nome).enviado) return;
+        cvMarcar(c, quem.sessao, quem.alvo, 'enviado');
+        render();
+        avisar('Convite marcado como enviado.');
+      }
+
+      // Mostra na janela as mesmas marcações da lista
+      function marcasConvite() {
+        const el = document.getElementById('cv-marcas');
+        const c = confDoConvite();
+        const a = c ? acharAgenda(c.id, cvAberto.sessao) : null;
+        const dono = a ? donoDoConvite(a.dados, cvAberto.alvo) : null;
+        if (!el || !dono) return;
+        const sit = situacao(dono.conv, dono.nome);
+        el.innerHTML = ['enviado', 'confirmado'].map(function (campo) {
+          return '<button type="button" class="cv-marca ' + campo + (sit[campo] ? ' on' : '') + '" data-cv="marca" data-campo="' + campo + '" aria-pressed="' + sit[campo] + '">' +
+            ICON.check + (campo === 'enviado' ? 'Enviado' : 'Confirmado') + '</button>';
+        }).join('');
+      }
+
+      elCv.addEventListener('click', function (ev) {
+        if (ev.target === elCv) { fecharConvite(); return; }
+        const b = ev.target.closest('[data-cv]');
+        if (!b || !cvAberto) return;
+        const o = b.dataset.cv;
+        if (o === 'fechar') fecharConvite();
+        else if (o === 'baixar') baixarConvite();
+        else if (o === 'enviar') enviarConvite();
+        else if (o === 'fem') {
+          cvAberto.fem = b.dataset.v === '1';
+          elCv.querySelectorAll('[data-cv="fem"]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+          if (!cvAberto.obsMexida) {
+            cvAberto.obs = obsPadrao(cvAberto.b, cvAberto.fem);
+            const t = document.getElementById('cv-obs');
+            if (t) t.value = cvAberto.obs;
+          }
+          desenharAberto();
+        } else if (o === 'marca') {
+          const c = confDoConvite();
+          if (c) { cvMarcar(c, cvAberto.sessao, cvAberto.alvo, b.dataset.campo); render(); }
+        }
+      });
+      let cvTimer = null;
+      elCv.addEventListener('input', function (ev) {
+        if (!cvAberto) return;
+        if (ev.target.id === 'cv-nome') cvAberto.nome = ev.target.value;
+        else if (ev.target.id === 'cv-obs') { cvAberto.obs = ev.target.value; cvAberto.obsMexida = true; }
+        else return;
+        clearTimeout(cvTimer);
+        cvTimer = setTimeout(desenharAberto, 250);
+      });
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape' && cvAberto) fecharConvite();
+      });
+
 
       /* ---------- Desenho da página ---------- */
       function abaAtual() {
@@ -2807,6 +3346,7 @@ Total: </pre>
 
         elApp.querySelectorAll('[data-faixa]').forEach(function (f) { if (rolagens[f.dataset.faixa]) f.scrollLeft = rolagens[f.dataset.faixa]; });
         if (document.getElementById('ed-pn')) atualizarPrevia();
+        if (cvAberto) marcasConvite();
       }
 
       function digitando() {
@@ -3004,6 +3544,9 @@ Total: </pre>
           case 'cv-marca':
             if (c) { cvMarcar(c, alvo.dataset.sessao, alvo.dataset.alvo, alvo.dataset.campo); render(); }
             break;
+          case 'cv-abrir':
+            if (c) abrirConvite(c, alvo.dataset.sessao, alvo.dataset.alvo);
+            break;
           case 'cv-preencher':
             if (c) { agSel[c.id] = alvo.dataset.sessao; agVer = false; }
             irPara('agendas');
@@ -3196,6 +3739,7 @@ Total: </pre>
 
       window.addEventListener('hashchange', function () {
         salvarAgendaPendente();
+        fecharConvite();
         editando = null; trocarAberto = false; novaAberta = false; sujo = false; agAdd = false;
         render();
         rolarParaTopo();
