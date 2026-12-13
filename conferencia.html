@@ -433,7 +433,9 @@
     .ag-f-prog .c-hora { width: 14%; }
     .ag-f-prog .ag-f-num { padding-right: 0; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; color: #374151; }
     .ag-f-prog th.ag-f-num { color: #8A93A0; }
-    .ag-f-prog tr.apos-linha > td { border-top: 1.5px dashed #C9B07A; }
+    /* Linha divisória: marca até onde quem dirige lê */
+    .ag-f-prog tr.ag-f-div > td { height: 14px; padding: 0; border-bottom: 0; }
+    .ag-f-prog tr.ag-f-div span { display: block; border-top: 1.5px dashed #1B3A5C; }
     .ag-f-compl { color: #5B6573; }
     .ag-f-coro { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 4px; background: #F6EFE1; color: #8A6A2F; font-size: 10.5px; font-weight: 600; line-height: 1.6; vertical-align: 1px; }
     .ag-f-linha { display: block; width: 92%; height: 15px; border-bottom: 1px solid #A7AFBA; }
@@ -2311,7 +2313,7 @@ Total: </pre>
             rotuloCampo('ag-d6', 'Texto', inp('texto', ' maxlength="300"')) +
             minutos('ag-d2 ag-m1', false);
         } else {
-          nota = 'Na folha, aparece como uma linha separando as partes da agenda.';
+          nota = 'Na folha, aparece como uma linha tracejada que marca até onde quem dirige lê.';
         }
 
         return '<li class="ag-item ag-item-' + it.tipo + '" data-item="' + id + '">' +
@@ -2383,9 +2385,8 @@ Total: </pre>
           '<table class="ag-f-prog"><colgroup><col class="c-parte"><col class="c-quem"><col class="c-tempo"><col class="c-hora"></colgroup>' +
           '<thead><tr><th>Parte</th><th>Quem</th><th class="ag-f-num">Tempo</th><th class="ag-f-num">Horário</th></tr></thead><tbody>';
 
-        let aposLinha = false;
         s.itens.forEach(function (it) {
-          if (it.tipo === 'divisor') { aposLinha = true; return; }
+          if (it.tipo === 'divisor') { h += '<tr class="ag-f-div"><td colspan="4"><span></span></td></tr>'; return; }
           const ti = t.itens[it.id];
           const noMeio = !!ti;
           const hora = t.completo && ti && ti.ini != null && ti.min ? relogio(ti.ini) + ' a ' + relogio(ti.fim) : '';
@@ -2415,10 +2416,9 @@ Total: </pre>
           } else {
             quem = pessoaFolha(it);
           }
-          h += '<tr' + (aposLinha ? ' class="apos-linha"' : '') + '><td>' + esc(rot[it.id]) + '</td>' +
+          h += '<tr><td>' + esc(rot[it.id]) + '</td>' +
             '<td>' + quem + '</td>' +
             '<td class="ag-f-num">' + tempo + '</td><td class="ag-f-num">' + hora + '</td></tr>';
-          aposLinha = false;
         });
         h += '</tbody></table>';
 
