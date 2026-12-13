@@ -424,6 +424,8 @@
     .cv-marca.confirmado.on { background: var(--cf-ok-bg); border-color: #CFE3D6; color: var(--cf-ok); }
     .cv-falta { margin-top: 10px !important; font-size: 13px; color: var(--cf-g600); }
     .cv-falta .cf-link { font-size: 13px; }
+    .cv-lote { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 4px 0 6px; }
+    .cv-lote .cv-nota { margin: 0 !important; }
     .cv-marca.abrir { color: var(--cf-navy); border-color: var(--cf-navy); }
     .cv-marca.abrir svg { opacity: 1; stroke-width: 2; }
     .cv-marca.abrir:hover { background: var(--cf-navy); color: #FFFFFF; }
@@ -447,7 +449,7 @@
     .cv-trat button[aria-pressed="true"] { background: var(--cf-navy); color: #FFFFFF; }
     .cv-nota { font-size: 12.5px; color: var(--cf-g600); margin-top: -8px !important; }
     .cv-acoes { display: flex; flex-wrap: wrap; gap: 10px; }
-    .cv-acoes .cf-btn { flex: 1; min-width: 150px; }
+    .cv-acoes .cf-btn { flex: 1; min-width: 130px; }
     .cv-nota-envio { margin-top: -4px !important; }
     .cv-modal .cv-marcas { border-top: 1px solid var(--cf-g100); padding-top: 14px; }
 
@@ -1101,6 +1103,7 @@ Total: </pre>
         lapis: '<svg viewBox="0 0 24 24"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
         imprimir: '<svg viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>',
         atualizar: '<svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>',
+        baixar: '<svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>',
         imagem: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>'
       };
 
@@ -2742,6 +2745,12 @@ Total: </pre>
               f[1] + ' (' + conta[f[0]] + ')</button>';
           }).join('') + '</div>';
 
+        if (total) {
+          h += '<div class="cv-lote"><button type="button" class="cf-btn" data-acao="cv-pdfs" data-total="' + total + '"' + (cvLote ? ' disabled' : '') + '>' + ICON.baixar +
+            '<span>' + textoBotaoLote(total) + '</span></button>' +
+            '<span class="cv-nota">Um arquivo para cada convite, com o nome da pessoa.</span></div>';
+        }
+
         let algum = false;
         grupos.forEach(function (g) {
           const s = g.a.dados;
@@ -3040,10 +3049,12 @@ Total: </pre>
         return blocos.reduce(function (s, b) { return s + b.gap + Math.max(0, b.linhas.length - 1) * b.lh; }, 0) + 48 * k;
       }
 
-      function desenharConvite(cv, d, img) {
+      function desenharConvite(cv, d, img, escala) {
         const ctx = cv.getContext('2d');
         const L = CV.L, A = CV.A, max = 900;
-        cv.width = L; cv.height = A;
+        escala = escala || 1;
+        cv.width = L * escala; cv.height = A * escala;
+        ctx.setTransform(escala, 0, 0, escala, 0, 0);
         const abaixoDaFaixa = CV.faixa / 2 + CV.raio;   // do fim da foto até o pé do círculo
 
         // Monta o texto; se não couber com a foto no tamanho mínimo, diminui um pouco as letras
@@ -3159,7 +3170,8 @@ Total: </pre>
                 '<label class="ag-campo"><span>Observação</span><textarea id="cv-obs" rows="3" maxlength="200">' + esc(cvAberto.obs) + '</textarea></label>' +
                 '<div class="cv-acoes">' +
                   (compartilha ? '<button type="button" class="cf-btn cf-btn-sol" data-cv="enviar" disabled>Enviar</button>' : '') +
-                  '<button type="button" class="cf-btn' + (compartilha ? '' : ' cf-btn-sol') + '" data-cv="baixar" disabled>Baixar imagem</button></div>' +
+                  '<button type="button" class="cf-btn' + (compartilha ? '' : ' cf-btn-sol') + '" data-cv="baixar" disabled>Baixar imagem</button>' +
+                  '<button type="button" class="cf-btn" data-cv="pdf" disabled>Baixar PDF</button></div>' +
                 (compartilha ? '<p class="cv-nota cv-nota-envio">Ao enviar por aqui, o convite já fica marcado como Enviado.</p>' : '') +
                 '<div class="cv-marcas" id="cv-marcas"></div>' +
               '</div>' +
@@ -3184,7 +3196,7 @@ Total: </pre>
       function desenharAberto() {
         if (!cvAberto) return;
         const v = ++cvAberto.versao;
-        const botoes = elCv.querySelectorAll('[data-cv="enviar"], [data-cv="baixar"]');
+        const botoes = elCv.querySelectorAll('[data-cv="enviar"], [data-cv="baixar"], [data-cv="pdf"]');
         botoes.forEach(function (x) { x.disabled = true; });
         prepararConvite().then(function (img) {
           if (!cvAberto || v !== cvAberto.versao) return;
@@ -3202,30 +3214,138 @@ Total: </pre>
         });
       }
 
-      // Nome do arquivo sem acentos: alguns navegadores trocam nomes acentuados por "download"
-      function nomeArquivoConvite() {
-        const limpo = function (t) {
-          return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/º/g, 'o').replace(/ª/g, 'a')
-            .replace(/[^\w .,()-]+/g, '').replace(/\s+/g, ' ').trim();
-        };
-        return limpo('Convite ' + (cvAberto.b.papel || '') + ' - ' + (cvAberto.nome.trim() || cvAberto.b.nome)) + '.jpg';
+      // O arquivo leva o nome da pessoa convidada, sem os caracteres que o Windows não aceita
+      function nomeArquivo(nome, ext) {
+        const n = txt(nome).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');
+        return (n || 'Convite') + '.' + ext;
       }
+      function nomeArquivoConvite(ext) { return nomeArquivo(cvAberto.nome.trim() || cvAberto.b.nome, ext || 'jpg'); }
 
-      function baixarConvite() {
-        if (!cvAberto || !cvAberto.blob) return;
-        const url = URL_OBJ.createObjectURL(cvAberto.blob);
+      function baixarArquivo(blob, nome) {
+        const url = URL_OBJ.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.download = nomeArquivoConvite();
+        link.download = nome;
         document.body.appendChild(link);
         link.click();
         link.remove();
-        setTimeout(function () { URL_OBJ.revokeObjectURL(url); }, 4000);
+        setTimeout(function () { URL_OBJ.revokeObjectURL(url); }, 60000);
+      }
+
+      function baixarConvite() {
+        if (cvAberto && cvAberto.blob) baixarArquivo(cvAberto.blob, nomeArquivoConvite('jpg'));
+      }
+
+      /* ---------- PDF ----------
+         Uma página do tamanho do convite (19,05 × 23,8 cm, cabe numa folha A4)
+         com a imagem em alta resolução. Montado aqui mesmo, sem biblioteca. */
+      function hexUtf16(t) {
+        let h = 'FEFF';
+        for (let i = 0; i < t.length; i++) h += ('000' + t.charCodeAt(i).toString(16).toUpperCase()).slice(-4);
+        return h;
+      }
+      function pdfDeJpeg(jpeg, w, h, titulo) {
+        const enc = new TextEncoder();
+        const partes = [];
+        const pos = [];
+        let tam = 0;
+        const add = function (x) { const b = typeof x === 'string' ? enc.encode(x) : x; partes.push(b); tam += b.length; };
+        const obj = function (n, corpo) { pos[n] = tam; add(n + ' 0 obj\n' + corpo + '\nendobj\n'); };
+        const pw = 540;
+        const ph = Math.round(pw * h / w * 100) / 100;
+        add('%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n');
+        obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+        obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+        obj(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pw + ' ' + ph + '] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');
+        pos[4] = tam;
+        add('4 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + w + ' /Height ' + h +
+          ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpeg.length + ' >>\nstream\n');
+        add(jpeg);
+        add('\nendstream\nendobj\n');
+        const desenho = 'q ' + pw + ' 0 0 ' + ph + ' 0 0 cm /Im0 Do Q';
+        obj(5, '<< /Length ' + desenho.length + ' >>\nstream\n' + desenho + '\nendstream');
+        obj(6, '<< /Title <' + hexUtf16(titulo) + '> /Producer (Estaca Salvador Brasil Norte) >>');
+        const xref = tam;
+        let x = 'xref\n0 7\n0000000000 65535 f \n';
+        for (let i = 1; i <= 6; i++) x += ('000000000' + pos[i]).slice(-10) + ' 00000 n \n';
+        add(x + 'trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+        return new Blob(partes, { type: 'application/pdf' });
+      }
+      function pdfDoConvite(cv, d, img) {
+        desenharConvite(cv, d, img, 2);
+        return new Promise(function (ok, erro) {
+          cv.toBlob(function (blob) {
+            if (!blob) { erro(new Error('imagem')); return; }
+            blob.arrayBuffer().then(function (buf) {
+              ok(pdfDeJpeg(new Uint8Array(buf), cv.width, cv.height, 'Convite - ' + d.nome));
+            }, erro);
+          }, 'image/jpeg', 0.9);
+        });
+      }
+
+      function baixarPdfAberto() {
+        if (!cvAberto) return;
+        const nome = cvAberto.nome.trim() || cvAberto.b.nome;
+        const d = Object.assign({}, cvAberto.b, { nome: nome, fem: cvAberto.fem, obs: cvAberto.obs });
+        prepararConvite().then(function (img) {
+          return pdfDoConvite(document.createElement('canvas'), d, img);
+        }).then(function (pdf) {
+          baixarArquivo(pdf, nomeArquivo(nome, 'pdf'));
+        }).catch(function () { avisar('Não deu para gerar o PDF.'); });
+      }
+
+      // Todos os convites da conferência, um PDF por pessoa
+      let cvLote = null;   // { feitos, total } enquanto baixa
+      function textoBotaoLote(total) {
+        return cvLote ? 'Gerando ' + cvLote.feitos + ' de ' + cvLote.total + '...' : 'Baixar todos em PDF (' + total + ')';
+      }
+      function mostrarLote() {
+        const b = elApp.querySelector('[data-acao="cv-pdfs"]');
+        if (b) { b.lastChild.textContent = textoBotaoLote(Number(b.dataset.total) || 0); b.disabled = !!cvLote; }
+      }
+      function esperar(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
+
+      async function baixarTodosPdf(c) {
+        if (cvLote) return;
+        salvarAgendaPendente();
+        const lista = [];
+        agendasDe(c.id).forEach(function (a) {
+          convitesDaSessao(a).lista.forEach(function (x) {
+            const b = baseConvite(c, a, x.alvo);
+            if (b) lista.push({ b: b, sessao: a.dados.titulo.trim() || 'Sessão sem nome' });
+          });
+        });
+        if (!lista.length) return;
+        // Quem tem mais de um convite ganha a parte e a sessão no nome do arquivo
+        const vezes = {};
+        lista.forEach(function (x) { const k = x.b.nome.toLowerCase(); vezes[k] = (vezes[k] || 0) + 1; });
+        cvLote = { feitos: 0, total: lista.length };
+        mostrarLote();
+        try {
+          const img = await prepararConvite();
+          const cv = document.createElement('canvas');
+          for (let i = 0; i < lista.length; i++) {
+            const x = lista[i];
+            const fem = pareceFeminino(x.b.nome);
+            const pdf = await pdfDoConvite(cv, Object.assign({}, x.b, { fem: fem, obs: obsPadrao(x.b, fem) }), img);
+            const nome = vezes[x.b.nome.toLowerCase()] > 1 ? x.b.nome + ' - ' + x.b.papel + ', ' + x.sessao : x.b.nome;
+            baixarArquivo(pdf, nomeArquivo(nome, 'pdf'));
+            cvLote.feitos = i + 1;
+            mostrarLote();
+            await esperar(350);   // um intervalo entre os arquivos para o navegador não perder nenhum
+          }
+          avisar(lista.length === 1 ? '1 convite baixado em PDF.' : lista.length + ' convites baixados em PDF, um arquivo por pessoa.');
+        } catch (e) {
+          avisar('Não deu para gerar todos os PDFs. Tente de novo.');
+        } finally {
+          cvLote = null;
+          mostrarLote();
+        }
       }
 
       function enviarConvite() {
         if (!cvAberto || !cvAberto.blob) return;
-        const arquivo = new File([cvAberto.blob], nomeArquivoConvite(), { type: 'image/jpeg' });
+        const arquivo = new File([cvAberto.blob], nomeArquivoConvite('jpg'), { type: 'image/jpeg' });
         if (!(navigator.canShare && navigator.canShare({ files: [arquivo] }))) { baixarConvite(); return; }
         const quem = { conf: cvAberto.conf, sessao: cvAberto.sessao, alvo: cvAberto.alvo };
         navigator.share({ files: [arquivo] }).then(function () {
@@ -3266,6 +3386,7 @@ Total: </pre>
         const o = b.dataset.cv;
         if (o === 'fechar') fecharConvite();
         else if (o === 'baixar') baixarConvite();
+        else if (o === 'pdf') baixarPdfAberto();
         else if (o === 'enviar') enviarConvite();
         else if (o === 'fem') {
           cvAberto.fem = b.dataset.v === '1';
@@ -3543,6 +3664,9 @@ Total: </pre>
             break;
           case 'cv-marca':
             if (c) { cvMarcar(c, alvo.dataset.sessao, alvo.dataset.alvo, alvo.dataset.campo); render(); }
+            break;
+          case 'cv-pdfs':
+            if (c) baixarTodosPdf(c);
             break;
           case 'cv-abrir':
             if (c) abrirConvite(c, alvo.dataset.sessao, alvo.dataset.alvo);
