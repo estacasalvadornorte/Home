@@ -603,7 +603,7 @@
               <li>Data, horário do prelúdio e do início</li>
               <li>Quem preside, quem dirige e reconhecimentos</li>
               <li>Anúncios das próximas sessões</li>
-              <li>Regente, pianista e, quando houver coro, regente do coro</li>
+              <li>Regente e pianista da congregação e, quando houver coro, regente e pianista do coro</li>
               <li>Hino inicial, hino intermediário ou especial e hino final</li>
               <li>Oração inicial e oração final</li>
               <li>Discursantes, testemunhos ou apresentações, com tema e tempo</li>
@@ -1832,6 +1832,7 @@ Total: </pre>
           anuncios: txt(o.anuncios).slice(0, 600),
           regente: pessoaLimpa(o.regente),
           pianista: pessoaLimpa(o.pianista),
+          pianistaCoro: pessoaLimpa(o.pianistaCoro),
           regenteCoro: pessoaLimpa(o.regenteCoro),
           tempoAbertura: txt(o.tempoAbertura).slice(0, 4),
           tempoEncerramento: txt(o.tempoEncerramento).slice(0, 4),
@@ -1879,7 +1880,7 @@ Total: </pre>
       /* Cópia para outra conferência: mantém a estrutura e os tempos, sem nomes, temas e hinos */
       function semNomes(s) {
         return limparSessao(Object.assign({}, s, {
-          preside: {}, dirige: {}, regente: {}, pianista: {}, regenteCoro: {}, reconhecimentos: '',
+          preside: {}, dirige: {}, regente: {}, pianista: {}, regenteCoro: {}, pianistaCoro: {}, reconhecimentos: '',
           itens: s.itens.map(function (it) {
             return Object.assign({}, it, {
               id: novoIdItem(), numero: '', nome: '', compl: '', tema: '', nomeCoro: '',
@@ -2183,8 +2184,9 @@ Total: </pre>
           rotuloCampo('ag-d12', 'Reconhecimentos', '<textarea data-ag="reconhecimentos" rows="2" maxlength="600" placeholder="Autoridades e líderes presentes">' + esc(s.reconhecimentos) + '</textarea>') +
           rotuloCampo('ag-d12', 'Anúncios', '<textarea data-ag="anuncios" rows="2" maxlength="600" placeholder="Um anúncio por linha">' + esc(s.anuncios) + '</textarea>') +
           pessoa('regente', 'Regente da congregação', 'Ala do regente', 'Ala') +
-          pessoa('pianista', 'Pianista', 'Ala do pianista', 'Ala') +
+          pessoa('pianista', 'Pianista da congregação', 'Ala do pianista', 'Ala') +
           pessoa('regenteCoro', 'Regente do coro', 'Ala do regente do coro', 'Deixe em branco se não houver coro') +
+          pessoa('pianistaCoro', 'Pianista do coro', 'Ala do pianista do coro', 'Deixe em branco se for o mesmo da congregação') +
           '</div></section>';
 
         h += '<section class="ag-bloco"><div class="cf-grupo-cab"><h3>Programa</h3></div>' +
@@ -2342,8 +2344,9 @@ Total: </pre>
             linha('Reconhecimentos', s.reconhecimentos.trim() ? variasLinhas(s.reconhecimentos) : linhaEmBranco()) +
             (s.anuncios.trim() ? linha('Anúncios', variasLinhas(s.anuncios)) : '') +
             linha('Regente da congregação', textoOuLinha(pessoaTexto(s.regente))) +
-            linha('Pianista', textoOuLinha(pessoaTexto(s.pianista))) +
+            linha('Pianista da congregação', textoOuLinha(pessoaTexto(s.pianista))) +
             (temCoro || pessoaTexto(s.regenteCoro) ? linha('Regente do coro', textoOuLinha(pessoaTexto(s.regenteCoro))) : '') +
+            (temCoro || pessoaTexto(s.pianistaCoro) ? linha('Pianista do coro', textoOuLinha(pessoaTexto(s.pianistaCoro))) : '') +
           '</table>' +
           '<h2 class="ag-f-sec">Programa</h2>' +
           '<table class="ag-f-tab ag-f-prog">';
