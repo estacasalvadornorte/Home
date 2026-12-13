@@ -428,10 +428,9 @@
     .ag-f-prog td { height: 30px; padding: 5px 8px 5px 0; vertical-align: middle; border-bottom: 1px solid #E6E9EE; }
     .ag-f-prog td:first-child { font-weight: 600; color: #1B3A5C; }
     .ag-f-prog .c-parte { width: 25%; }
-    .ag-f-prog .c-quem { width: 36%; }
-    .ag-f-prog .c-tema { width: 17%; }
-    .ag-f-prog .c-tempo { width: 9%; }
-    .ag-f-prog .c-hora { width: 13%; }
+    .ag-f-prog .c-quem { width: 51%; }
+    .ag-f-prog .c-tempo { width: 10%; }
+    .ag-f-prog .c-hora { width: 14%; }
     .ag-f-prog .ag-f-num { padding-right: 0; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; color: #374151; }
     .ag-f-prog th.ag-f-num { color: #8A93A0; }
     .ag-f-prog tr.apos-linha > td { border-top: 1.5px dashed #C9B07A; }
@@ -2381,8 +2380,8 @@ Total: </pre>
             (comCoro ? campo('Regente do coro', pessoaFolha(s.regenteCoro)) + campo('Pianista do coro', pessoaFolha(s.pianistaCoro)) : '') +
           '</div>' +
           '<h2 class="ag-f-sec">Programa</h2>' +
-          '<table class="ag-f-prog"><colgroup><col class="c-parte"><col class="c-quem"><col class="c-tema"><col class="c-tempo"><col class="c-hora"></colgroup>' +
-          '<thead><tr><th>Parte</th><th>Quem</th><th>Tema</th><th class="ag-f-num">Tempo</th><th class="ag-f-num">Horário</th></tr></thead><tbody>';
+          '<table class="ag-f-prog"><colgroup><col class="c-parte"><col class="c-quem"><col class="c-tempo"><col class="c-hora"></colgroup>' +
+          '<thead><tr><th>Parte</th><th>Quem</th><th class="ag-f-num">Tempo</th><th class="ag-f-num">Horário</th></tr></thead><tbody>';
 
         let aposLinha = false;
         s.itens.forEach(function (it) {
@@ -2390,38 +2389,34 @@ Total: </pre>
           const ti = t.itens[it.id];
           const noMeio = !!ti;
           const hora = t.completo && ti && ti.ini != null && ti.min ? relogio(ti.ini) + ' a ' + relogio(ti.fim) : '';
-          let quem = '', tema = '', tempo = '', junto = false;
+          // O tema dos discursos fica guardado, mas não sai na folha
+          let quem = '', tempo = '';
           if (it.tipo === 'hino') {
             const partes = [];
             if (it.numero.trim()) partes.push('nº ' + esc(it.numero.trim()));
             if (it.nome.trim()) partes.push(esc(it.nome.trim()));
             quem = (partes.length ? partes.join(' · ') : '') + (it.coro ? '<span class="ag-f-coro">' + esc(it.nomeCoro.trim() || 'Coro') + '</span>' : '');
             if (!partes.length) quem = (it.coro ? '' : linhaEmBranco()) + quem;
-            junto = true;
             if (noMeio) tempo = MIN_HINO + ' min';
           } else if (it.tipo === 'orador') {
             quem = pessoaFolha(it);
-            tema = textoOuLinha(it.tema);
             if (it.restante) tempo = t.completo && t.porRestante ? t.porRestante + ' min' : 'Restante';
             else tempo = minutosNum(it.tempo) ? minutosNum(it.tempo) + ' min' : linhaEmBranco();
           } else if (it.tipo === 'testemunho') {
             quem = pessoaFolha(it);
             tempo = minutosNum(it.tempo) ? minutosNum(it.tempo) + ' min' : '';
           } else if (it.tipo === 'apoios') {
-            quem = pessoaFolha(it);
-            tema = 'Ver anexo';
+            quem = pessoaFolha(it) + ' <span class="ag-f-compl">· Ver anexo</span>';
           } else if (it.tipo === 'ordenacoes') {
             quem = textoOuLinha(it.texto);
-            junto = true;
           } else if (it.tipo === 'livre') {
             quem = textoOuLinha(it.texto);
-            junto = true;
             tempo = minutosNum(it.tempo) ? minutosNum(it.tempo) + ' min' : '';
           } else {
             quem = pessoaFolha(it);
           }
           h += '<tr' + (aposLinha ? ' class="apos-linha"' : '') + '><td>' + esc(rot[it.id]) + '</td>' +
-            (junto ? '<td colspan="2">' + quem + '</td>' : '<td>' + quem + '</td><td>' + tema + '</td>') +
+            '<td>' + quem + '</td>' +
             '<td class="ag-f-num">' + tempo + '</td><td class="ag-f-num">' + hora + '</td></tr>';
           aposLinha = false;
         });
