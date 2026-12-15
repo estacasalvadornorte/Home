@@ -425,6 +425,13 @@
     .cv-marca.confirmado.on { background: var(--cf-ok-bg); border-color: #CFE3D6; color: var(--cf-ok); }
     .cv-falta { margin-top: 10px !important; font-size: 13px; color: var(--cf-g600); }
     .cv-falta .cf-link { font-size: 13px; }
+    .cv-sec-tit { font-size: 17px; margin: 4px 0 2px; }
+    .cv-conf { margin: 20px 0 26px; }
+    .cv-conf > .cv-nota { margin: 0 0 4px !important; }
+    .cf-desj { border: 1px solid var(--cf-g200); border-radius: 10px; padding: 12px 14px; margin: 16px 0 18px; background: #FFFFFF; }
+    .cv-conf .cf-desj { margin: 14px 0 0; }
+    .cf-desj-campos { display: grid; grid-template-columns: 140px 132px 132px minmax(0, 1fr); gap: 10px 12px; margin-top: 12px; }
+    .cf-desj-nota { margin: 6px 0 0 28px !important; font-size: 12.5px; color: var(--cf-g600); }
     .cv-lote { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 4px 0 6px; }
     .cv-lote .cv-nota { margin: 0 !important; }
     .cv-marca.abrir { color: var(--cf-navy); border-color: var(--cf-navy); }
@@ -458,6 +465,9 @@
       .cv-item { flex-direction: column; align-items: stretch; }
       .cv-marcas .cv-marca { flex: 1; justify-content: center; }
       .cv-modal { padding: 0; align-items: stretch; }
+      .cf-desj-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .cf-desj-campos > :first-child, .cf-desj-local { grid-column: 1 / -1; }
+      .cf-desj-nota { margin-left: 0 !important; }
       .cv-caixa { max-height: none; height: 100%; border-radius: 0; }
       .cv-corpo { flex-direction: column; padding: 14px; gap: 16px; }
       .cv-prev { width: 100%; max-width: 380px; align-self: center; }
@@ -637,7 +647,7 @@
                 <tr><td class="cf-nw">15h às 17h</td><td>Sessão de Liderança</td><td>Projetor e microfones</td></tr>
                 <tr><td class="cf-nw">18h às 20h</td><td>Sessão para Membros Adultos</td><td>Projetor, microfones e transmissão para Cajazeiras</td></tr>
                 <tr class="cf-tab-grupo"><td colspan="3">Domingo</td></tr>
-                <tr><td class="cf-nw">8h30 às 9h30</td><td>Desjejum com Recém-Conversos</td><td>Sala do Instituto</td></tr>
+                <tr><td class="cf-nw">8h30 às 9h30</td><td>Desjejum com Recém-Conversos, quando houver</td><td>Sala do Instituto</td></tr>
                 <tr><td class="cf-nw">10h às 12h</td><td>Sessão Geral</td><td>Transmissão para Cajazeiras e para o Instituto</td></tr>
                 <tr><td class="cf-nw">12h</td><td>Designações e ordenações</td><td>Sala do sumo conselho</td></tr>
                 <tr><td class="cf-nw">Em seguida</td><td>Reunião de Alinhamento</td><td>Sala da presidência da estaca</td></tr>
@@ -663,6 +673,7 @@
           <div class="cf-sec-corpo">
             <p>Cada sessão tem a sua agenda, montada pelo Secretário da Estaca na aba Agendas, que já calcula o tempo de cada parte e gera o PDF para impressão. O rascunho segue para revisão da presidência uma semana antes, e a impressão é feita na véspera.</p>
             <p>Os convites saem da aba Convites, já no modelo da estaca e com os dados de cada agenda. Lá também se acompanha o que já foi enviado e confirmado.</p>
+            <p>Na mesma aba ficam os convites da conferência, para divulgar nas alas: um só da Sessão de Liderança, que não é para todos, outro das sessões abertas aos membros, que vão juntas no mesmo convite, e o do desjejum, quando houver.</p>
             <h4>Quem preside e quem dirige</h4>
             <table class="cf-tab">
               <thead><tr><th>Sessão</th><th>Preside</th><th>Dirige</th></tr></thead>
@@ -960,11 +971,12 @@ Total: </pre>
         <details class="cf-sec">
           <summary>
             <span class="cf-sec-num">6</span>
-            <span class="cf-sec-tit">Desjejum com Recém-Conversos<small>Domingo, das 8h30 às 9h30, na sala do Instituto</small></span>
+            <span class="cf-sec-tit">Desjejum com Recém-Conversos<small>Quando houver. Domingo, das 8h30 às 9h30, na sala do Instituto</small></span>
             <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
           </summary>
           <div class="cf-sec-corpo">
             <p>Organizado pela presidência da estaca com a Presidência da Sociedade de Socorro da estaca, na sala do Instituto, antes da Sessão Geral.</p>
+            <p>Nem toda conferência tem desjejum. Quando tiver, marque no Checklist: as tarefas dele passam a aparecer e o convite do desjejum fica na aba Convites.</p>
             <h4>Convidados</h4>
             <ul>
               <li>Recém-conversos dos últimos 12 meses</li>
@@ -1088,6 +1100,10 @@ Total: </pre>
       // Agendas
       const MIN_HINO = 5;   // minutos de cada hino cantado entre os discursos
       const ENDERECO_PADRAO = 'R. Silveira Martins, 460 - Cabula, Salvador - BA, 41150-000';
+      const EXTRAS_SESSAO = '_extras';   // linha da aba Agendas que guarda os ajustes da conferência (desjejum)
+      const DESJEJUM_PADRAO = { dia: 1, inicio: '08:30', termino: '09:30', local: 'Sala do Instituto, R. Silveira Martins, 460 - Cabula, Salvador - BA' };
+      // Tarefas da lista padrão que só valem quando há desjejum (as criadas depois são reconhecidas pelo texto)
+      const TAREFAS_DESJEJUM = ['p-desjejum', 'c-autoridades-prep', 'c-autoridades-env', 'c-desjejum-bispos', 'd-recem', 'd-planejar', 'd-contagem', 'd-transporte', 'd-desjejum'];
       const TIPOS_ITEM = [['hino', 'Hino'], ['oracao', 'Oração'], ['orador', 'Orador'], ['testemunho', 'Testemunho'],
         ['apoios', 'Apoios e desobrigações'], ['ordenacoes', 'Ordenações ao sacerdócio'], ['livre', 'Item livre'], ['divisor', 'Linha divisória']];
       const PAPEIS_HINO = [['preludio', 'Prelúdio'], ['inicial', 'Hino inicial'], ['intermediario', 'Hino intermediário'], ['especial', 'Hino especial'], ['final', 'Hino final']];
@@ -1126,7 +1142,7 @@ Total: </pre>
       function txt(v) { return v == null ? '' : String(v); }
       function lista(v) { return Array.isArray(v) ? v.map(txt) : txt(v).split(';').map(function (s) { return s.trim(); }).filter(Boolean); }
       function sim(v) { return v !== 'nao' && v !== false; }
-      function vazio() { return { conferencias: [], tarefas: [], frentes: [], nomes: [], prazos: [], chamados: [], agendas: [], versao: 0 }; }
+      function vazio() { return { conferencias: [], tarefas: [], frentes: [], nomes: [], prazos: [], chamados: [], agendas: [], extras: [], versao: 0 }; }
 
       function normalizar(d) {
         const r = vazio();
@@ -1150,10 +1166,14 @@ Total: </pre>
           if (c && c.id) r.chamados.push({ id: txt(c.id), nome: txt(c.nome), filtro: sim(c.filtro), ve: lista(c.ve != null ? c.ve : c.ve_tambem), ordem: Number(c.ordem) || 0, ativo: sim(c.ativo) });
         });
         r.versao = Number(d.versao) || 0;
+        (d.extras || []).forEach(function (e) {
+          if (e && e.conferencia) guardarExtras(r, txt(e.conferencia), e.dados);
+        });
         (d.agendas || []).forEach(function (a) {
           if (!a || !a.conferencia || !a.sessao) return;
           let obj = a.dados;
           if (typeof obj === 'string') { try { obj = JSON.parse(obj); } catch (e) { obj = null; } }
+          if (obj && typeof obj === 'object' && txt(a.sessao) === EXTRAS_SESSAO) { guardarExtras(r, txt(a.conferencia), obj); return; }
           if (obj && typeof obj === 'object') r.agendas.push({ conferencia: txt(a.conferencia), sessao: txt(a.sessao), ordem: Number(a.ordem) || 0, dados: limparSessao(obj) });
         });
         return r;
@@ -1342,6 +1362,10 @@ Total: </pre>
           let n = d.nomes.filter(function (x) { return x.conferencia === op.conferencia && x.chamado === op.chamado; })[0];
           if (!n) { n = { conferencia: op.conferencia, chamado: op.chamado, nome: '' }; d.nomes.push(n); }
           n.nome = op.nome;
+        } else if (op.acao === 'agenda' && op.sessao === EXTRAS_SESSAO) {
+          let obj;
+          try { obj = JSON.parse(op.dados); } catch (e) { return; }
+          guardarExtras(d, op.conferencia, obj);
         } else if (op.acao === 'agenda') {
           let obj;
           try { obj = limparSessao(JSON.parse(op.dados)); } catch (e) { return; }
@@ -1576,7 +1600,7 @@ Total: </pre>
         const h = hoje();
         const chips = chamadosAtivos().filter(function (ch) { return ch.filtro; });
         if (filtroResp && !chips.some(function (ch) { return ch.id === filtroResp; })) filtroResp = '';
-        const visiveis = tarefasDe(c.id).filter(function (t) { return doChamado(t, filtroResp); });
+        const visiveis = tarefasDoChecklist(c).filter(function (t) { return doChamado(t, filtroResp); });
         let nFeitas = 0, nAtrasadas = 0;
         visiveis.forEach(function (t) {
           if (feita(c.id, t.tarefa)) nFeitas++;
@@ -1584,7 +1608,7 @@ Total: </pre>
         });
         const pct = visiveis.length ? Math.round(nFeitas * 100 / visiveis.length) : 0;
 
-        let s = '<div class="cf-prog"><div class="cf-prog-nums"><span>' + nFeitas + ' de ' + visiveis.length + ' feitas</span>' +
+        let s = htmlDesjejum(c) + '<div class="cf-prog"><div class="cf-prog-nums"><span>' + nFeitas + ' de ' + visiveis.length + ' feitas</span>' +
           (nAtrasadas ? '<span class="atr">' + plural(nAtrasadas, 'atrasada', 'atrasadas') + '</span>' : '') + '</div>' +
           '<div class="cf-barra" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><span style="width:' + pct + '%"></span></div></div>';
 
@@ -1606,7 +1630,7 @@ Total: </pre>
             const ok = feita(c.id, t.tarefa);
             return '<label class="cf-item' + (ok ? ' feita' : '') + '"><input type="checkbox" data-t="' + esc(t.tarefa) + '"' + (ok ? ' checked' : '') + '>' +
               '<span class="cf-caixa">' + ICON.check + '</span>' +
-              '<span class="cf-item-txt"><span class="cf-item-tarefa">' + esc(t.texto) + '</span><span class="cf-item-resp">' + respTexto(c.id, t.chamado) + '</span></span></label>';
+              '<span class="cf-item-txt"><span class="cf-item-tarefa">' + esc(textoTarefa(c, t)) + '</span><span class="cf-item-resp">' + respTexto(c.id, t.chamado) + '</span></span></label>';
           }).join('');
           s += '</section>';
         });
@@ -1743,7 +1767,8 @@ Total: </pre>
           '</div>' + rodapeForm('tarefa', !!t) + '</div>';
       }
       function secTarefas(c) {
-        let s = intro('Tarefas desta conferência. Ao criar a próxima conferência a partir desta, a lista vai junto, sem as marcações.');
+        let s = intro('Tarefas desta conferência. Ao criar a próxima conferência a partir desta, a lista vai junto, sem as marcações. ' +
+          'As tarefas do desjejum só aparecem no Checklist quando a conferência tiver desjejum.');
         s += emEdicao('tarefa', '') ? formTarefa(c, null) : botaoNovo('tarefa', 'Nova tarefa');
         const grupos = agrupar(tarefasDe(c.id));
         if (!grupos.length) s += '<div class="cf-vazio">Nenhuma tarefa ainda.</div>';
@@ -1886,9 +1911,9 @@ Total: </pre>
           return '<div class="cf-frente"><h5>' + esc(f.titulo) + '</h5><p>' + esc(f.descricao) + '</p></div>';
         }).join('') + '</div><div class="cf-nota">Frentes da ' + esc(c.nome) + '. Para mudar, use a aba Edição.</div>';
         elC.innerHTML = '<p>Tarefas da ' + esc(c.nome) + ', com os prazos contados a partir do sábado. Para mudar, use a aba Edição.</p>' +
-          agrupar(tarefasDe(c.id)).map(function (g) {
+          agrupar(tarefasDoChecklist(c)).map(function (g) {
             return '<div class="cf-crono-fase"><h4>' + esc(nomePrazo(g.prazo)) + '<small>' + rotuloPrazo(c, g.prazo) + '</small></h4><ul class="cf-crono-lista">' +
-              g.itens.map(function (t) { return '<li><span>' + esc(t.texto) + '</span><em>' + esc(nomeChamado(t.chamado)) + '</em></li>'; }).join('') +
+              g.itens.map(function (t) { return '<li><span>' + esc(textoTarefa(c, t)) + '</span><em>' + esc(nomeChamado(t.chamado)) + '</em></li>'; }).join('') +
               '</ul></div>';
           }).join('');
       }
@@ -1991,6 +2016,81 @@ Total: </pre>
       }
 
       /* ---------- Acesso aos dados ---------- */
+      /* ---------- Ajustes da conferência (desjejum) ----------
+         Ficam numa linha própria da aba Agendas, então não é preciso mudar o script. */
+      function guardarExtras(d, conf, obj) {
+        d.extras = (d.extras || []).filter(function (x) { return x.conferencia !== conf; });
+        d.extras.push({ conferencia: conf, dados: limparExtras(obj) });
+      }
+      function limparExtras(o) {
+        o = o && typeof o === 'object' ? o : {};
+        const d = o.desjejum && typeof o.desjejum === 'object' ? o.desjejum : {};
+        const hora = function (v, padrao) { v = txt(v).trim(); return /^\d{1,2}:\d{2}$/.test(v) ? v : padrao; };
+        return {
+          desjejum: {
+            tem: d.tem === true,
+            dia: ['-1', '0', '1'].indexOf(String(d.dia)) >= 0 ? Number(d.dia) : DESJEJUM_PADRAO.dia,
+            inicio: hora(d.inicio, DESJEJUM_PADRAO.inicio),
+            termino: hora(d.termino, DESJEJUM_PADRAO.termino),
+            local: txt(d.local).trim().slice(0, 160) || DESJEJUM_PADRAO.local
+          }
+        };
+      }
+      function extrasDe(conf) {
+        const e = (dados.extras || []).filter(function (x) { return x.conferencia === conf; })[0];
+        return e ? e.dados : limparExtras({});
+      }
+      function gravarExtras(conf, ex) {
+        executar({ acao: 'agenda', conferencia: conf, sessao: EXTRAS_SESSAO, ordem: 0, dados: JSON.stringify(ex) });
+      }
+      // Sem o script na versão 4 não há onde guardar o desjejum: aí o checklist mostra tudo, como antes
+      function temDesjejum(c) { return (dados.versao || 0) < 4 || extrasDe(c.id).desjejum.tem; }
+      function ehDoDesjejum(t) {
+        if (t.tarefa === 'd-instituto') return false;   // a sala do Instituto também recebe a transmissão
+        return TAREFAS_DESJEJUM.indexOf(t.tarefa) >= 0 || /desjejum|rec[eé]m[- ]?convers/i.test(t.texto);
+      }
+      function tarefasDoChecklist(c) {
+        const tem = temDesjejum(c);
+        return tarefasDe(c.id).filter(function (t) { return tem || !ehDoDesjejum(t); });
+      }
+      function textoTarefa(c, t) {
+        return temDesjejum(c) ? t.texto : t.texto.replace(/ para o desjejum e (a|à) transmissão/i, ' para a transmissão');
+      }
+
+      // Caixa "Desjejum com recém-conversos" (aparece no Checklist e na aba Convites)
+      function htmlDesjejum(c) {
+        if ((dados.versao || 0) < 4) return '';
+        const dj = extrasDe(c.id).desjejum;
+        const n = tarefasDe(c.id).filter(ehDoDesjejum).length;
+        let h = '<div class="cf-desj"><label class="cf-check-linha"><input type="checkbox" data-desj="tem"' + (dj.tem ? ' checked' : '') + '>' +
+          '<span><strong>Desjejum com recém-conversos</strong> nesta conferência</span></label>';
+        if (dj.tem) {
+          h += '<div class="cf-desj-campos">' +
+            '<label class="ag-campo"><span>Dia</span><select data-desj="dia">' + DIAS_SESSAO.map(function (o) {
+              return '<option value="' + o[0] + '"' + (String(dj.dia) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+            }).join('') + '</select></label>' +
+            '<label class="ag-campo"><span>Das</span><input type="time" data-desj="inicio" value="' + esc(dj.inicio) + '"></label>' +
+            '<label class="ag-campo"><span>Às</span><input type="time" data-desj="termino" value="' + esc(dj.termino) + '"></label>' +
+            '<label class="ag-campo cf-desj-local"><span>Local</span><input data-desj="local" maxlength="160" value="' + esc(dj.local) + '"></label>' +
+            '</div><p class="cf-desj-nota">As tarefas do desjejum estão no checklist, e o convite dele fica na aba Convites.</p>';
+        } else {
+          h += '<p class="cf-desj-nota">' + (n ? 'Sem desjejum: ' + plural(n, 'tarefa dele fica', 'tarefas dele ficam') + ' fora do checklist e não há convite de desjejum.' :
+            'Marque quando houver desjejum.') + '</p>';
+        }
+        return h + '</div>';
+      }
+      function mudarDesjejum(el) {
+        const c = carregado && dados.conferencias.length ? confAtual() : null;
+        if (!c) return;
+        const ex = JSON.parse(JSON.stringify(extrasDe(c.id)));
+        const k = el.dataset.desj;
+        if (k === 'tem') ex.desjejum.tem = el.checked;
+        else if (k === 'dia') ex.desjejum.dia = Number(el.value);
+        else ex.desjejum[k] = el.value;
+        gravarExtras(c.id, limparExtras(ex));
+        render();
+      }
+
       function agendasDe(conf) {
         return dados.agendas.filter(function (a) { return a.conferencia === conf; }).sort(function (a, b) { return a.ordem - b.ordem; });
       }
@@ -2735,6 +2835,7 @@ Total: </pre>
             '<div class="cf-acoes" style="justify-content:center"><button type="button" class="cf-btn" data-acao="cv-ir-agendas">Ir para as agendas</button></div></div>';
         }
         const grupos = sessoes.map(function (a) { const g = convitesDaSessao(a); g.a = a; return g; });
+        const conferencia = htmlConvitesConferencia(c);
         let total = 0, enviados = 0, confirmados = 0, semNome = 0;
         const conta = { todos: 0, enviar: 0, confirmar: 0, confirmados: 0 };
         grupos.forEach(function (g) {
@@ -2751,7 +2852,7 @@ Total: </pre>
         });
         const pct = total ? Math.round(confirmados * 100 / total) : 0;
 
-        let h = '<div class="cf-prog"><div class="cf-prog-nums"><span>' + plural(total, 'convite', 'convites') + ' · ' +
+        let h = conferencia + '<div class="cf-prog"><div class="cf-prog-nums"><span>' + plural(total, 'convite', 'convites') + ' · ' +
           plural(enviados, 'enviado', 'enviados') + ' · ' + plural(confirmados, 'confirmado', 'confirmados') + '</span>' +
           (semNome ? '<span class="cv-sem">' + plural(semNome, 'parte ainda sem nome', 'partes ainda sem nome') + '</span>' : '') + '</div>' +
           '<div class="cf-barra" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><span style="width:' + pct + '%"></span></div></div>';
@@ -2845,6 +2946,8 @@ Total: </pre>
       };
       const TEMPLO_PATH = 'M50 5v7M47 30l3-18 3 18zM45 30h10v10H45zM42 40h16v14H42zM48 52v-5a2 2 0 0 1 4 0v5M22 54h56M25 54v34M75 54v34' +
         'M45 88V77a5 5 0 0 1 10 0v11M31 82V71a3 3 0 0 1 6 0v11M63 82V71a3 3 0 0 1 6 0v11M15 88h70M19 93h62';
+      const FOTO_PARTES = { src: CV.fundo, fx: 0.5, fy: CV.foco };
+      const FOTO_CONF = { src: 'imagens/convite-conferencia.jpg', fx: 0.54, fy: 0.3 };
       const NOME_FEMININO = /^(irmã|irma|sister|sra\.?|dona|dra\.?)\s/i;
       const NOME_COM_TITULO = /^(irmã|irma|irmão|irmao|sister|brother|élder|elder|presidente|bispo|sr\.?|sra\.?|dona|dr\.?|dra\.?)\s/i;
       // Sem título (Irmão, Irmã...), vai pela terminação do primeiro nome; a janela deixa trocar
@@ -2854,7 +2957,7 @@ Total: </pre>
         return /a$/i.test(n.split(/\s+/)[0] || '');
       }
       let cvAberto = null;   // convite aberto na janela
-      let cvFundo = null;    // promessa da pintura
+      const cvFotos = {};    // promessas das fotos já carregadas
       const URL_OBJ = window.URL;   // URL, neste arquivo, é o endereço da planilha
       let cvFontes = null;   // promessa das fontes
 
@@ -2882,11 +2985,9 @@ Total: </pre>
         const s = a.dados;
         const dono = donoDoConvite(s, alvo);
         if (!dono || !dono.nome.trim()) return null;
-        const sabado = paraData(c.sabado);
-        const d = sabado ? somarDias(sabado, s.dia) : null;
         const b = {
           tipo: '', titulo: '', acao: '', detalhes: [], papel: '',
-          quando: diaDaSessao(s) + (d ? ', ' + dia(d.getDate()) + ' de ' + MESES[d.getMonth()] + ' de ' + d.getFullYear() : ''),
+          quando: quandoDia(c, s.dia),
           hora: horaFolha(s.inicio), preludio: horaFolha(s.preludio), nome: dono.nome.trim()
         };
         if (alvo.slice(0, 2) === 'i:') {
@@ -2932,6 +3033,14 @@ Total: </pre>
 
       // Tratamento: 'o' (convidá-lo), 'a' (convidá-la) ou 'os' (convidá-los, para o casal)
       function tratamentoDe(b) { return b.casal ? 'os' : (pareceFeminino(b.nome) ? 'a' : 'o'); }
+      // "Sábado, 23 de janeiro de 2027"
+      function quandoDia(c, nDia) {
+        const sabado = paraData(c.sabado);
+        const d = sabado ? somarDias(sabado, Number(nDia) || 0) : null;
+        return nomeNaLista(DIAS_SESSAO, String(Number(nDia) || 0), 'Sábado') +
+          (d ? ', ' + dia(d.getDate()) + ' de ' + MESES[d.getMonth()] + ' de ' + d.getFullYear() : '');
+      }
+
       function obsPadrao(b, trat) {
         if (b.tipo === 'piano') return 'Favor confirmar presença e chegar a tempo do prelúdio' + (b.preludio ? ', às ' + b.preludio : '') + '.';
         if (b.tipo === 'coro') return 'Favor confirmar presença e chegar 10 minutos antes de começar.';
@@ -2939,21 +3048,22 @@ Total: </pre>
       }
 
       /* ---------- Desenho ---------- */
-      function prepararConvite() {
+      function prepararConvite(foto) {
+        const src = (foto || FOTO_PARTES).src;
         if (!cvFontes) {
           cvFontes = Promise.all(['400 90px "Convite Script"', '400 30px "Convite Sans"', '500 24px "Convite Sans"', '700 30px "Convite Sans"']
             .map(function (f) { return document.fonts && document.fonts.load ? document.fonts.load(f) : null; }))
             .catch(function () { cvFontes = null; });
         }
-        if (!cvFundo) {
-          cvFundo = new Promise(function (ok) {
+        if (!cvFotos[src]) {
+          cvFotos[src] = new Promise(function (ok) {
             const img = new Image();
             img.onload = function () { ok(img); };
-            img.onerror = function () { cvFundo = null; ok(null); };
-            img.src = CV.fundo;
+            img.onerror = function () { delete cvFotos[src]; ok(null); };
+            img.src = src;
           });
         }
-        return Promise.all([cvFundo, cvFontes]).then(function (r) { return r[0]; });
+        return Promise.all([cvFotos[src], cvFontes]).then(function (r) { return r[0]; });
       }
 
       function fonteCv(peso, tam) { return peso + ' ' + tam + 'px "Convite Sans", Montserrat, Arial, sans-serif'; }
@@ -3025,42 +3135,54 @@ Total: </pre>
       }
       function maiusculas(t) { return t.toUpperCase().replace(/(\d)H(\d*)/g, '$1h$2'); }
 
-      function blocosConvite(ctx, d, k, max) {
+      // Convite de uma parte (discurso, oração...) no mesmo formato dos convites da conferência
+      function especParte(d) {
+        return {
+          titulo: d.titulo, destaque: d.nome, foto: FOTO_PARTES,
+          grupos: [
+            { tam: 30, lh: 45, frases: [
+              [{ t: 'Gostaríamos de convidá-' + ({ a: 'la', os: 'los' }[d.trat] || 'lo') + ' a ' }, { t: d.acao, b: true }],
+              [{ t: 'na ' + CV.conferencia + ',' }],
+              [{ t: 'na sessão de ' }, { t: d.quando, b: true }].concat(d.hora ? [{ t: ', às ' }, { t: d.hora, b: true }] : []).concat([{ t: '.' }])
+            ] },
+            { tam: 29, lh: 43, gap: 64, frases: d.detalhes.map(function (t) { return [{ t: t }]; }) }
+          ],
+          obs: d.obs.trim() ? 'Obs: ' + d.obs.trim() : ''
+        };
+      }
+
+      function blocosConvite(ctx, e, k, max) {
         const blocos = [];
         // Título
         ctx.font = fonteCv(500, Math.round(24 * k));
         blocos.push({ tipo: 'esp', fonte: fonteCv(500, Math.round(24 * k)), esp: 6 * k, cor: CV.suave, gap: 58 * k, lh: 34 * k,
-          linhas: equilibrar(function (w) { return linhasEspacadas(ctx, maiusculas(d.titulo), 6 * k, w); }, max) });
-        // Nome em letra cursiva; diminui se o nome for comprido
+          linhas: equilibrar(function (w) { return linhasEspacadas(ctx, maiusculas(e.titulo), 6 * k, w); }, max) });
+        // Nome (ou destaque) em letra cursiva; diminui se for comprido
         let tn = Math.round(92 * k);
         ctx.font = fonteScript(tn);
-        while (tn > 40 && ctx.measureText(d.nome).width > max - 20) { tn -= 2; ctx.font = fonteScript(tn); }
-        blocos.push({ tipo: 'script', fonte: fonteScript(tn), cor: CV.ouro, gap: 30 * k + tn * 0.78, lh: 0, linhas: [d.nome] });
-        // Corpo, em três frases como no modelo
-        const tb = Math.round(30 * k);
-        const frases = [
-          [{ t: 'Gostaríamos de convidá-' + ({ a: 'la', os: 'los' }[d.trat] || 'lo') + ' a ' }, { t: d.acao, b: true }],
-          [{ t: 'na ' + CV.conferencia + ',' }],
-          [{ t: 'na sessão de ' }, { t: d.quando, b: true }].concat(d.hora ? [{ t: ', às ' }, { t: d.hora, b: true }] : []).concat([{ t: '.' }])
-        ];
+        while (tn > 40 && ctx.measureText(e.destaque).width > max - 20) { tn -= 2; ctx.font = fonteScript(tn); }
+        blocos.push({ tipo: 'script', fonte: fonteScript(tn), cor: CV.ouro, gap: 30 * k + tn * 0.78, lh: 0, linhas: [e.destaque] });
+        // Grupos de frases: o primeiro logo abaixo do nome, os outros com um respiro maior
         let primeira = true;
-        frases.forEach(function (f) {
-          const r = equilibrar(function (w) { return linhasRicas(ctx, f, tb, w); }, max);
-          blocos.push({ tipo: 'rico', tam: tb, esp: r.esp, cor: CV.texto, gap: primeira ? 40 * k + tn * 0.32 + tb : 45 * k, lh: 45 * k, linhas: r.linhas });
-          primeira = false;
+        let grupos = 0;
+        e.grupos.forEach(function (g) {
+          const frases = g.frases.filter(function (f) { return f.some(function (r) { return r.t.trim(); }); });
+          if (!frases.length) return;
+          grupos++;
+          const tam = Math.round(g.tam * k);
+          frases.forEach(function (f, i) {
+            const r = equilibrar(function (w) { return linhasRicas(ctx, f, tam, w); }, max);
+            const gap = primeira ? 40 * k + tn * 0.32 + tam : (i ? g.lh : (g.gap || g.lh)) * k;
+            blocos.push({ tipo: 'rico', tam: tam, esp: r.esp, cor: g.cor || CV.texto, gap: gap, lh: g.lh * k, linhas: r.linhas });
+            primeira = false;
+          });
         });
-        // Tema, referência, tempo, hinos
-        const td = Math.round(29 * k);
-        d.detalhes.forEach(function (t, i) {
-          const r = equilibrar(function (w) { return linhasRicas(ctx, [{ t: t }], td, w); }, max);
-          blocos.push({ tipo: 'rico', tam: td, esp: r.esp, cor: CV.texto, gap: i ? 43 * k : 64 * k, lh: 43 * k, linhas: r.linhas });
-        });
-        // Observação
-        if (d.obs.trim()) {
+        // Observação (rodapé)
+        if (e.obs) {
           const to = Math.round(19 * k);
           ctx.font = fonteCv(500, to);
-          blocos.push({ tipo: 'esp', fonte: fonteCv(500, to), esp: 3.4 * k, cor: CV.suave, gap: (d.detalhes.length ? 50 : 58) * k, lh: 30 * k,
-            linhas: equilibrar(function (w) { return linhasEspacadas(ctx, maiusculas('Obs: ' + d.obs.trim()), 3.4 * k, w); }, max + 40) });
+          blocos.push({ tipo: 'esp', fonte: fonteCv(500, to), esp: 3.4 * k, cor: CV.suave, gap: (grupos > 1 ? 50 : 58) * k, lh: 30 * k,
+            linhas: equilibrar(function (w) { return linhasEspacadas(ctx, maiusculas(e.obs), 3.4 * k, w); }, max + 40) });
         }
         return blocos;
       }
@@ -3075,12 +3197,14 @@ Total: </pre>
         escala = escala || 1;
         cv.width = L * escala; cv.height = A * escala;
         ctx.setTransform(escala, 0, 0, escala, 0, 0);
+        if (d.estilo === 'conf') { desenharConviteConf(cv, d, img, escala); return; }
         const abaixoDaFaixa = CV.faixa / 2 + CV.raio;   // do fim da foto até o pé do círculo
+        const e = d.grupos ? d : especParte(d);
 
         // Monta o texto; se não couber com a foto no tamanho mínimo, diminui um pouco as letras
         let k = 1, blocos, h;
         for (let i = 0; i < 8; i++) {
-          blocos = blocosConvite(ctx, d, k, max);
+          blocos = blocosConvite(ctx, e, k, max);
           h = alturaBlocos(blocos, k);
           if (A - abaixoDaFaixa - h >= CV.fotoMin) break;
           k *= 0.94;
@@ -3092,11 +3216,14 @@ Total: </pre>
         ctx.fillStyle = CV.creme;
         ctx.fillRect(0, 0, L, A);
         if (img) {
-          const sw = img.naturalWidth;
-          const sh = Math.min(img.naturalHeight, foto * sw / L);
-          const sy = Math.max(0, Math.min(img.naturalHeight - sh, img.naturalHeight * CV.foco - sh / 2));
+          // Preenche a faixa da foto sem deformar, centrada no ponto de interesse
+          const iw = img.naturalWidth, ih = img.naturalHeight, f = e.foto || FOTO_PARTES;
+          const esc = Math.max(L / iw, foto / ih);
+          const sw = L / esc, sh = foto / esc;
+          const sx = Math.max(0, Math.min(iw - sw, iw * f.fx - sw / 2));
+          const sy = Math.max(0, Math.min(ih - sh, ih * f.fy - sh / 2));
           ctx.imageSmoothingQuality = 'high';
-          ctx.drawImage(img, 0, sy, sw, sh, 0, 0, L, foto);
+          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, L, foto);
         } else {
           const g = ctx.createLinearGradient(0, 0, 0, foto);
           g.addColorStop(0, '#F3E3C3'); g.addColorStop(1, '#D9B98A');
@@ -3159,6 +3286,382 @@ Total: </pre>
         });
       }
 
+      /* ---------- Convites da conferência (para divulgar) ----------
+         Visual próprio, diferente do convite de discurso: a foto no alto se funde num azul
+         escuro, com letras grandes em branco e dourado e a data de cada sessão num cartão.
+         A sessão com "Liderança" no nome sai num convite só dela; as outras saem juntas,
+         porque são para o mesmo público. O desjejum só tem convite quando houver. */
+      const CVC = {
+        fundo: '#0F2238', ouro: '#E2BC6E', ouroForte: '#D4A853', branco: '#FFFFFF',
+        foto: 790, topoMin: 400, margem: 70
+      };
+
+      function convitesDaConferencia(c) {
+        const sessoes = agendasDe(c.id);
+        const ehLideranca = function (a) { return /lideran/i.test(a.dados.titulo); };
+        const curto = function (s) { const h = horaFolha(s.inicio); return diaDaSessao(s).toLowerCase() + (h ? ' ' + h : ''); };
+        const l = [];
+        sessoes.filter(ehLideranca).forEach(function (a) {
+          const t = a.dados.titulo.trim();
+          l.push({ chave: 'l:' + a.sessao, tipo: 'lideranca', papel: 'Para a liderança', titulo: t, det: curto(a.dados), sessoes: [a], arquivo: 'Convite - ' + t });
+        });
+        const pub = sessoes.filter(function (a) { return !ehLideranca(a); });
+        if (pub.length) {
+          l.push({ chave: 'publico', tipo: 'publico', papel: 'Para os membros', sessoes: pub, arquivo: 'Convite - Conferência da Estaca',
+            titulo: listaE(pub.map(function (a) { return a.dados.titulo.trim() || 'Sessão sem nome'; })),
+            det: pub.map(function (a) { return curto(a.dados); }).join(' · ') });
+        }
+        const dj = extrasDe(c.id).desjejum;
+        if ((dados.versao || 0) >= 4 && dj.tem) {
+          l.push({ chave: 'desjejum', tipo: 'desjejum', papel: 'Para os recém-conversos', titulo: 'Desjejum com Recém-Conversos', sessoes: [], arquivo: 'Convite - Desjejum',
+            det: nomeNaLista(DIAS_SESSAO, String(dj.dia), 'Domingo').toLowerCase() + ', ' + horaFolha(dj.inicio) + ' às ' + horaFolha(dj.termino) });
+        }
+        return l;
+      }
+
+      // Textos de cada convite (todos podem ser mudados na janela antes de baixar)
+      function textosConf(x) {
+        if (x.tipo === 'publico') {
+          return { rotulo: 'Venha participar da', titulo: 'Conferência', destaque: 'de Estaca', subtitulo: 'Estaca Salvador Brasil Norte',
+            mensagem: '', rodape: 'Esperamos por você!' };
+        }
+        if (x.tipo === 'desjejum') {
+          return { rotulo: 'Convite especial', titulo: 'Desjejum', destaque: 'com a presidência da estaca', subtitulo: 'Antes da Sessão Geral da conferência',
+            mensagem: '', rodape: 'Confirme sua presença com o bispado da sua ala.' };
+        }
+        // Liderança: "Sessão de" em letras grandes e "Liderança..." na letra cursiva
+        const nome = x.titulo || 'Sessão de Liderança';
+        const i = nome.search(/lideran/i);
+        return { rotulo: 'Convite especial', titulo: i > 0 ? nome.slice(0, i).trim() : nome, destaque: i > 0 ? nome.slice(i).trim() : '',
+          subtitulo: CV.conferencia, mensagem: '', rodape: 'Contamos com a sua presença.' };
+      }
+
+      // Partes da data para o cartão: SÁBADO / 23 / JANEIRO
+      function partesDaData(c, nDia) {
+        const sabado = paraData(c.sabado);
+        const d = sabado ? somarDias(sabado, Number(nDia) || 0) : null;
+        return { dia: nomeNaLista(DIAS_SESSAO, String(Number(nDia) || 0), 'Sábado'), num: d ? String(d.getDate()) : '', mes: d ? MESES[d.getMonth()] : '' };
+      }
+
+      function especConf(c, x, campos) {
+        const cartoes = [];
+        let locais = [];
+        if (x.tipo === 'desjejum') {
+          const dj = extrasDe(c.id).desjejum;
+          cartoes.push(Object.assign(partesDaData(c, dj.dia), { hora: horaFolha(dj.inicio) + ' às ' + horaFolha(dj.termino), nome: '' }));
+          locais = [dj.local];
+        } else {
+          x.sessoes.forEach(function (a) {
+            const s = a.dados;
+            cartoes.push(Object.assign(partesDaData(c, s.dia), { hora: horaFolha(s.inicio), nome: x.tipo === 'publico' ? (s.titulo.trim() || 'Sessão') : '' }));
+          });
+          locais = semRepetir(x.sessoes.map(function (a) { return a.dados.local.trim(); }));
+        }
+        return {
+          estilo: 'conf', foto: FOTO_CONF, tituloPdf: x.arquivo, cartoes: cartoes, local: locais.join(' · '),
+          rotulo: campos.rotulo.trim(), titulo: campos.titulo.trim(), destaque: campos.destaque.trim(),
+          subtitulo: campos.subtitulo.trim(), mensagem: campos.mensagem.trim(), rodape: campos.rodape.trim()
+        };
+      }
+
+      function caminhoArredondado(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      // Texto em maiúsculas espaçadas, centrado (uma ou mais linhas)
+      function textoEspacado(ctx, desenhar, texto, fonte, esp, cor, cx, y, max, lh) {
+        ctx.font = fonte;
+        const linhas = equilibrar(function (w) { return linhasEspacadas(ctx, maiusculas(texto), esp, w); }, max);
+        linhas.forEach(function (linha, i) {
+          if (!desenhar) return;
+          ctx.fillStyle = cor;
+          ctx.textAlign = 'left';
+          let x = cx - larguraEspacada(ctx, linha, esp) / 2;
+          for (const ch of linha) { ctx.fillText(ch, x, y + i * lh); x += ctx.measureText(ch).width + esp; }
+        });
+        return (linhas.length - 1) * lh;
+      }
+      // Texto comum, centrado e quebrado em linhas equilibradas
+      function textoSimples(ctx, desenhar, texto, peso, tam, cor, cx, y, max, lh) {
+        const r = equilibrar(function (w) { return linhasRicas(ctx, [{ t: texto, b: peso >= 700 }], tam, w); }, max);
+        ctx.font = fonteCv(peso, tam);
+        r.linhas.forEach(function (linha, i) {
+          if (!desenhar) return;
+          ctx.fillStyle = cor;
+          ctx.textAlign = 'center';
+          ctx.fillText(linha.palavras.map(function (p) { return p.partes.map(function (pt) { return pt.t; }).join(''); }).join(' '), cx, y + i * lh);
+        });
+        return (r.linhas.length - 1) * lh;
+      }
+
+      // Desenha (ou só mede) o bloco de texto e cartões; devolve a altura usada
+      function blocoConf(ctx, e, k, y0, desenhar) {
+        const L = CV.L, cx = L / 2, max = L - 2 * CVC.margem;
+        let y = y0;
+        // Templo dourado
+        if (desenhar) {
+          ctx.save();
+          const t = 0.62 * k;
+          ctx.translate(cx - 50 * t, y);
+          ctx.scale(t, t);
+          ctx.lineWidth = 2.6;
+          ctx.lineJoin = 'round';
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = CVC.ouro;
+          ctx.stroke(new Path2D(TEMPLO_PATH));
+          ctx.restore();
+        }
+        y += 62 * k;
+        // Chamada
+        if (e.rotulo) {
+          y += 30 * k;
+          y += textoEspacado(ctx, desenhar, e.rotulo, fonteCv(500, Math.round(24 * k)), 7 * k, CVC.ouro, cx, y, max, 34 * k);
+        }
+        // Título em letras grandes (diminui até caber; se não couber, quebra)
+        if (e.titulo) {
+          let tt = Math.round(100 * k);
+          const esp = 5 * k;
+          ctx.font = fonteCv(700, tt);
+          while (tt > 60 * k && larguraEspacada(ctx, maiusculas(e.titulo), esp) > max) { tt -= 2; ctx.font = fonteCv(700, tt); }
+          y += (e.rotulo ? 24 * k : 0) + tt * 0.86;
+          y += textoEspacado(ctx, desenhar, e.titulo, fonteCv(700, tt), esp, CVC.branco, cx, y, max, tt * 1.02);
+        }
+        // Destaque em letra cursiva, encostado no título
+        if (e.destaque) {
+          let td = Math.round(118 * k);
+          ctx.font = fonteScript(td);
+          while (td > 50 && ctx.measureText(e.destaque).width > max) { td -= 2; ctx.font = fonteScript(td); }
+          y += e.titulo ? td * 0.72 : td * 0.9;
+          if (desenhar) {
+            ctx.save();
+            ctx.shadowColor = 'rgba(0, 0, 0, .35)';
+            ctx.shadowBlur = 14 * k;
+            ctx.fillStyle = CVC.ouro;
+            ctx.textAlign = 'center';
+            ctx.font = fonteScript(td);
+            ctx.fillText(e.destaque, cx, y);
+            ctx.restore();
+          }
+          y += td * 0.18;
+        }
+        // Subtítulo
+        if (e.subtitulo) {
+          y += 46 * k;
+          y += textoEspacado(ctx, desenhar, e.subtitulo, fonteCv(500, Math.round(21 * k)), 5 * k, 'rgba(255,255,255,.86)', cx, y, max, 32 * k);
+        }
+        // Filete dourado com losango
+        y += 34 * k;
+        if (desenhar) {
+          ctx.strokeStyle = CVC.ouroForte;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(cx - 120 * k, y); ctx.lineTo(cx - 16 * k, y);
+          ctx.moveTo(cx + 16 * k, y); ctx.lineTo(cx + 120 * k, y);
+          ctx.stroke();
+          ctx.fillStyle = CVC.ouroForte;
+          ctx.beginPath();
+          ctx.moveTo(cx, y - 7 * k); ctx.lineTo(cx + 7 * k, y); ctx.lineTo(cx, y + 7 * k); ctx.lineTo(cx - 7 * k, y);
+          ctx.closePath();
+          ctx.fill();
+        }
+        // Mensagem (opcional)
+        if (e.mensagem) {
+          y += 52 * k;
+          y += textoSimples(ctx, desenhar, e.mensagem, 400, Math.round(28 * k), 'rgba(255,255,255,.92)', cx, y, max - 40, 40 * k);
+        }
+        // Cartões com a data de cada sessão
+        const n = e.cartoes.length;
+        if (n) {
+          y += 36 * k;
+          const gap = 22 * k;
+          const w = Math.min(410 * k, (max - gap * (n - 1)) / n);
+          const tn = Math.round(21 * k);
+          const nomes = e.cartoes.map(function (cart) {
+            if (!cart.nome) return [];
+            return equilibrar(function (ww) { return linhasRicas(ctx, [{ t: cart.nome }], tn, ww); }, w - 36 * k).linhas.map(function (linha) {
+              return linha.palavras.map(function (p) { return p.partes.map(function (pt) { return pt.t; }).join(''); }).join(' ');
+            });
+          });
+          const maisLinhas = Math.max.apply(null, nomes.map(function (l) { return l.length; }));
+          const h = (e.cartoes.some(function (cart) { return cart.hora; }) ? 236 : 190) * k + (maisLinhas ? 18 * k + maisLinhas * 29 * k : 0) + 22 * k;
+          if (desenhar) {
+            let x = cx - (w * n + gap * (n - 1)) / 2;
+            e.cartoes.forEach(function (cart, i) {
+              const mx = x + w / 2;
+              caminhoArredondado(ctx, x, y, w, h, 18 * k);
+              ctx.fillStyle = 'rgba(255,255,255,.07)';
+              ctx.fill();
+              ctx.strokeStyle = 'rgba(226,188,110,.75)';
+              ctx.lineWidth = 2;
+              ctx.stroke();
+              let yy = y + 44 * k;
+              textoEspacado(ctx, true, cart.dia, fonteCv(700, Math.round(20 * k)), 5 * k, CVC.ouro, mx, yy, w - 20, 0);
+              if (cart.num) {
+                yy += 82 * k;
+                ctx.font = fonteCv(700, Math.round(82 * k));
+                ctx.fillStyle = CVC.branco;
+                ctx.textAlign = 'center';
+                ctx.fillText(cart.num, mx, yy);
+                yy += 40 * k;
+                textoEspacado(ctx, true, cart.mes, fonteCv(500, Math.round(19 * k)), 5 * k, 'rgba(255,255,255,.85)', mx, yy, w - 20, 0);
+              }
+              if (cart.hora) {
+                yy += 22 * k;
+                ctx.strokeStyle = CVC.ouroForte;
+                ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.moveTo(mx - 22 * k, yy); ctx.lineTo(mx + 22 * k, yy); ctx.stroke();
+                yy += 44 * k;
+                ctx.font = fonteCv(700, Math.round(34 * k));
+                ctx.fillStyle = CVC.ouro;
+                ctx.textAlign = 'center';
+                ctx.fillText(cart.hora, mx, yy);
+              }
+              if (nomes[i].length) {
+                yy += 18 * k;
+                ctx.font = fonteCv(500, tn);
+                ctx.fillStyle = CVC.branco;
+                nomes[i].forEach(function (t) { yy += 29 * k; ctx.fillText(t, mx, yy); });
+              }
+              x += w + gap;
+            });
+          }
+          y += h;
+        }
+        // Local com o marcador
+        if (e.local) {
+          y += 50 * k;
+          const tl = Math.round(22 * k);
+          const r = equilibrar(function (w) { return linhasRicas(ctx, [{ t: e.local }], tl, w); }, max - 60);
+          if (desenhar) {
+            r.linhas.forEach(function (linha, i) {
+              const t = linha.palavras.map(function (p) { return p.partes.map(function (pt) { return pt.t; }).join(''); }).join(' ');
+              ctx.font = fonteCv(500, tl);
+              const lw = ctx.measureText(t).width;
+              const yy = y + i * 32 * k;
+              let x = cx - lw / 2;
+              if (i === 0) {
+                // marcador de lugar
+                const px = x - 22 * k, py = yy - 9 * k;
+                x += 0;
+                ctx.fillStyle = CVC.ouro;
+                ctx.beginPath();
+                ctx.arc(px, py - 4 * k, 8 * k, Math.PI, 0);
+                ctx.lineTo(px, py + 12 * k);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = CVC.fundo;
+                ctx.beginPath(); ctx.arc(px, py - 4 * k, 3.2 * k, 0, Math.PI * 2); ctx.fill();
+              }
+              ctx.fillStyle = 'rgba(255,255,255,.88)';
+              ctx.textAlign = 'left';
+              ctx.fillText(t, x + 8 * k, yy);
+            });
+          }
+          y += (r.linhas.length - 1) * 32 * k;
+        }
+        // Rodapé: frase curta em letra cursiva; frase longa em maiúsculas pequenas
+        if (e.rodape) {
+          if (e.rodape.length <= 34) {
+            let tr = Math.round(58 * k);
+            ctx.font = fonteScript(tr);
+            while (tr > 36 && ctx.measureText(e.rodape).width > max) { tr -= 2; ctx.font = fonteScript(tr); }
+            y += 70 * k;
+            if (desenhar) { ctx.fillStyle = CVC.ouro; ctx.textAlign = 'center'; ctx.fillText(e.rodape, cx, y); }
+          } else {
+            y += 58 * k;
+            y += textoEspacado(ctx, desenhar, e.rodape, fonteCv(500, Math.round(19 * k)), 3.6 * k, CVC.ouro, cx, y, max, 30 * k);
+          }
+        }
+        return y - y0;
+      }
+
+      function desenharConviteConf(cv, e, img, escala) {
+        const ctx = cv.getContext('2d');
+        const L = CV.L, A = CV.A;
+        escala = escala || 1;
+        cv.width = L * escala; cv.height = A * escala;
+        ctx.setTransform(escala, 0, 0, escala, 0, 0);
+        ctx.textBaseline = 'alphabetic';
+
+        // Mede o texto; se não couber abaixo do rosto da foto, diminui um pouco
+        let k = 1, h = 0;
+        for (let i = 0; i < 10; i++) {
+          h = blocoConf(ctx, e, k, 0, false);
+          if (A - 64 - h >= CVC.topoMin) break;
+          k *= 0.95;
+        }
+        const y0 = Math.max(CVC.topoMin - 40, Math.min(A - 64 - h, 560));
+
+        // Fundo azul e foto no alto, se fundindo no azul
+        ctx.fillStyle = CVC.fundo;
+        ctx.fillRect(0, 0, L, A);
+        const foto = Math.max(CVC.foto, y0 + 260);
+        if (img) {
+          const iw = img.naturalWidth, ih = img.naturalHeight, f = e.foto || FOTO_CONF;
+          const esc = Math.max(L / iw, foto / ih);
+          const sw = L / esc, sh = foto / esc;
+          const sx = Math.max(0, Math.min(iw - sw, iw * f.fx - sw / 2));
+          const sy = Math.max(0, Math.min(ih - sh, ih * f.fy - sh / 2));
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, L, foto);
+        }
+        let g = ctx.createLinearGradient(0, 0, 0, foto);
+        g.addColorStop(0, 'rgba(15,34,56,.45)');
+        g.addColorStop(0.16, 'rgba(15,34,56,0)');
+        g.addColorStop(Math.max(0.2, (y0 - 200) / foto), 'rgba(15,34,56,0)');
+        g.addColorStop(Math.min(0.98, (y0 + 60) / foto), 'rgba(15,34,56,.9)');
+        g.addColorStop(1, 'rgba(15,34,56,1)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, L, foto + 1);
+
+        // Moldura dourada fina
+        ctx.strokeStyle = 'rgba(226,188,110,.55)';
+        ctx.lineWidth = 2;
+        caminhoArredondado(ctx, 26, 26, L - 52, A - 52, 14);
+        ctx.stroke();
+
+        blocoConf(ctx, e, k, y0, true);
+      }
+
+      function htmlConvitesConferencia(c) {
+        const lista = convitesDaConferencia(c);
+        let h = '<section class="cv-conf"><h3 class="cv-sec-tit">Convites da conferência</h3>' +
+          '<p class="cv-nota">Para divulgar nas alas. As datas, os horários e o endereço vêm das agendas.</p>';
+        h += lista.map(function (x) {
+          return '<div class="cv-item"><div class="cv-txt"><span class="cv-papel">' + esc(x.papel) + '</span>' +
+            '<span class="cv-nome">' + esc(x.titulo) + '</span><span class="cv-det">' + esc(x.det) + '</span></div>' +
+            '<div class="cv-marcas"><button type="button" class="cv-marca abrir" data-acao="cv-abrir-conf" data-chave="' + esc(x.chave) + '">' +
+            ICON.imagem + 'Convite</button></div></div>';
+        }).join('');
+        return h + htmlDesjejum(c) + '</section><h3 class="cv-sec-tit">Convites das partes</h3>';
+      }
+
+      const CAMPOS_CONF = [['rotulo', 'Chamada', 60, 1], ['titulo', 'Título', 60, 1], ['destaque', 'Destaque (letra cursiva)', 60, 1],
+        ['subtitulo', 'Subtítulo', 80, 1], ['mensagem', 'Mensagem (opcional)', 240, 2], ['rodape', 'Rodapé', 120, 1]];
+
+      function abrirConviteConf(c, chave) {
+        salvarAgendaPendente();
+        const x = convitesDaConferencia(c).filter(function (i) { return i.chave === chave; })[0];
+        if (!x) return;
+        const t = textosConf(x);
+        cvAberto = { tipo: 'conf', conf: c.id, chave: chave, campos: t, arquivo: x.arquivo, blob: null, versao: 0 };
+        janelaConvite('Convite · ' + x.titulo,
+          CAMPOS_CONF.map(function (f) {
+            const controle = f[3] > 1
+              ? '<textarea data-cvc="' + f[0] + '" rows="' + f[3] + '" maxlength="' + f[2] + '">' + esc(t[f[0]]) + '</textarea>'
+              : '<input data-cvc="' + f[0] + '" maxlength="' + f[2] + '" value="' + esc(t[f[0]]) + '">';
+            return '<label class="ag-campo"><span>' + f[1] + '</span>' + controle + '</label>';
+          }).join('') +
+          '<p class="cv-nota">' + (x.tipo === 'desjejum' ? 'Dia, horário e local vêm do desjejum marcado no Checklist.' : 'Datas, horários e endereço vêm das agendas.') +
+          ' Deixe um campo vazio para tirá-lo do convite.</p>', '');
+      }
+
       /* ---------- Janela ---------- */
       const elCv = document.getElementById('cv-modal');
 
@@ -3172,28 +3675,34 @@ Total: </pre>
         const b = a ? baseConvite(c, a, alvo) : null;
         if (!b) return;
         const trat = tratamentoDe(b);
-        cvAberto = { conf: c.id, sessao: sessao, alvo: alvo, b: b, nome: b.nome, trat: trat, obs: obsPadrao(b, trat), obsMexida: false, blob: null, versao: 0 };
+        cvAberto = { tipo: 'parte', conf: c.id, sessao: sessao, alvo: alvo, b: b, nome: b.nome, trat: trat, obs: obsPadrao(b, trat), obsMexida: false, blob: null, versao: 0 };
+        janelaConvite('Convite · ' + (b.papel || b.titulo),
+          '<label class="ag-campo"><span>Nome no convite</span><input id="cv-nome" maxlength="80" value="' + esc(b.nome) + '"></label>' +
+          '<p class="cv-nota">Muda só a imagem. O nome na agenda continua como está.</p>' +
+          '<div class="cv-trat" role="group" aria-label="Tratamento">' +
+            [['o', 'Convidá-lo'], ['a', 'Convidá-la'], ['os', 'Convidá-los']].map(function (o) {
+              return '<button type="button" data-cv="trat" data-v="' + o[0] + '" aria-pressed="' + (trat === o[0]) + '">' + o[1] + '</button>';
+            }).join('') + '</div>' +
+          '<label class="ag-campo"><span>Observação</span><textarea id="cv-obs" rows="3" maxlength="200">' + esc(cvAberto.obs) + '</textarea></label>',
+          'Ao enviar por aqui, o convite já fica marcado como Enviado.');
+      }
+
+      // Janela com a prévia, os ajustes do convite e os botões de enviar e baixar
+      function janelaConvite(titulo, ajustes, notaEnvio) {
         const compartilha = !!(navigator.canShare && window.File);
         elCv.innerHTML =
           '<div class="cv-caixa" role="dialog" aria-modal="true" aria-labelledby="cv-titulo">' +
-            '<div class="cv-cab"><h3 id="cv-titulo">Convite · ' + esc(b.papel || b.titulo) + '</h3>' +
+            '<div class="cv-cab"><h3 id="cv-titulo">' + esc(titulo) + '</h3>' +
               '<button type="button" class="cv-fechar" data-cv="fechar" aria-label="Fechar">' + ICON.x + '</button></div>' +
             '<div class="cv-corpo">' +
               '<div class="cv-prev"><canvas id="cv-canvas" width="1080" height="1350" aria-label="Prévia do convite"></canvas>' +
                 '<span class="cv-prev-msg" id="cv-prev-msg">Preparando o convite...</span></div>' +
-              '<div class="cv-ajustes">' +
-                '<label class="ag-campo"><span>Nome no convite</span><input id="cv-nome" maxlength="80" value="' + esc(b.nome) + '"></label>' +
-                '<p class="cv-nota">Muda só a imagem. O nome na agenda continua como está.</p>' +
-                '<div class="cv-trat" role="group" aria-label="Tratamento">' +
-                  [['o', 'Convidá-lo'], ['a', 'Convidá-la'], ['os', 'Convidá-los']].map(function (o) {
-                    return '<button type="button" data-cv="trat" data-v="' + o[0] + '" aria-pressed="' + (trat === o[0]) + '">' + o[1] + '</button>';
-                  }).join('') + '</div>' +
-                '<label class="ag-campo"><span>Observação</span><textarea id="cv-obs" rows="3" maxlength="200">' + esc(cvAberto.obs) + '</textarea></label>' +
+              '<div class="cv-ajustes">' + ajustes +
                 '<div class="cv-acoes">' +
                   (compartilha ? '<button type="button" class="cf-btn cf-btn-sol" data-cv="enviar" disabled>Enviar</button>' : '') +
                   '<button type="button" class="cf-btn' + (compartilha ? '' : ' cf-btn-sol') + '" data-cv="baixar" disabled>Baixar imagem</button>' +
                   '<button type="button" class="cf-btn" data-cv="pdf" disabled>Baixar PDF</button></div>' +
-                (compartilha ? '<p class="cv-nota cv-nota-envio">Ao enviar por aqui, o convite já fica marcado como Enviado.</p>' : '') +
+                (compartilha && notaEnvio ? '<p class="cv-nota cv-nota-envio">' + notaEnvio + '</p>' : '') +
                 '<div class="cv-marcas" id="cv-marcas"></div>' +
               '</div>' +
             '</div>' +
@@ -3205,6 +3714,17 @@ Total: </pre>
         const fechar = elCv.querySelector('[data-cv="fechar"]');
         if (fechar) fechar.focus({ preventScroll: true });
       }
+
+      // O que desenhar na janela aberta, sempre com os dados mais recentes
+      function especAberto() {
+        if (cvAberto.tipo === 'conf') {
+          const c = confDoConvite();
+          const x = c ? convitesDaConferencia(c).filter(function (i) { return i.chave === cvAberto.chave; })[0] : null;
+          return x ? especConf(c, x, cvAberto.campos) : null;
+        }
+        return Object.assign({}, cvAberto.b, { nome: cvAberto.nome.trim() || cvAberto.b.nome, trat: cvAberto.trat, obs: cvAberto.obs });
+      }
+      function fotoAberta() { return cvAberto && cvAberto.tipo === 'conf' ? FOTO_CONF : FOTO_PARTES; }
 
       function fecharConvite() {
         if (!cvAberto) return;
@@ -3219,10 +3739,11 @@ Total: </pre>
         const v = ++cvAberto.versao;
         const botoes = elCv.querySelectorAll('[data-cv="enviar"], [data-cv="baixar"], [data-cv="pdf"]');
         botoes.forEach(function (x) { x.disabled = true; });
-        prepararConvite().then(function (img) {
+        prepararConvite(fotoAberta()).then(function (img) {
           if (!cvAberto || v !== cvAberto.versao) return;
           const cv = document.getElementById('cv-canvas');
-          const d = Object.assign({}, cvAberto.b, { nome: cvAberto.nome.trim() || cvAberto.b.nome, trat: cvAberto.trat, obs: cvAberto.obs });
+          const d = especAberto();
+          if (!d) { fecharConvite(); return; }
           desenharConvite(cv, d, img);
           const msg = document.getElementById('cv-prev-msg');
           if (msg) msg.hidden = true;
@@ -3240,7 +3761,9 @@ Total: </pre>
         const n = txt(nome).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');
         return (n || 'Convite') + '.' + ext;
       }
-      function nomeArquivoConvite(ext) { return nomeArquivo(cvAberto.nome.trim() || cvAberto.b.nome, ext || 'jpg'); }
+      function nomeArquivoConvite(ext) {
+        return nomeArquivo(cvAberto.tipo === 'conf' ? cvAberto.arquivo : (cvAberto.nome.trim() || cvAberto.b.nome), ext || 'jpg');
+      }
 
       function baixarArquivo(blob, nome) {
         const url = URL_OBJ.createObjectURL(blob);
@@ -3298,7 +3821,7 @@ Total: </pre>
           cv.toBlob(function (blob) {
             if (!blob) { erro(new Error('imagem')); return; }
             blob.arrayBuffer().then(function (buf) {
-              ok(pdfDeJpeg(new Uint8Array(buf), cv.width, cv.height, 'Convite - ' + d.nome));
+              ok(pdfDeJpeg(new Uint8Array(buf), cv.width, cv.height, d.tituloPdf || 'Convite - ' + (d.nome || d.destaque || '')));
             }, erro);
           }, 'image/jpeg', 0.9);
         });
@@ -3306,12 +3829,13 @@ Total: </pre>
 
       function baixarPdfAberto() {
         if (!cvAberto) return;
-        const nome = cvAberto.nome.trim() || cvAberto.b.nome;
-        const d = Object.assign({}, cvAberto.b, { nome: nome, trat: cvAberto.trat, obs: cvAberto.obs });
-        prepararConvite().then(function (img) {
+        const d = especAberto();
+        const arquivo = nomeArquivoConvite('pdf');
+        if (!d) return;
+        prepararConvite(fotoAberta()).then(function (img) {
           return pdfDoConvite(document.createElement('canvas'), d, img);
         }).then(function (pdf) {
-          baixarArquivo(pdf, nomeArquivo(nome, 'pdf'));
+          baixarArquivo(pdf, arquivo);
         }).catch(function () { avisar('Não deu para gerar o PDF.'); });
       }
 
@@ -3343,7 +3867,7 @@ Total: </pre>
         cvLote = { feitos: 0, total: lista.length };
         mostrarLote();
         try {
-          const img = await prepararConvite();
+          const img = await prepararConvite(FOTO_PARTES);
           const cv = document.createElement('canvas');
           for (let i = 0; i < lista.length; i++) {
             const x = lista[i];
@@ -3368,9 +3892,9 @@ Total: </pre>
         if (!cvAberto || !cvAberto.blob) return;
         const arquivo = new File([cvAberto.blob], nomeArquivoConvite('jpg'), { type: 'image/jpeg' });
         if (!(navigator.canShare && navigator.canShare({ files: [arquivo] }))) { baixarConvite(); return; }
-        const quem = { conf: cvAberto.conf, sessao: cvAberto.sessao, alvo: cvAberto.alvo };
+        const quem = cvAberto.tipo === 'parte' ? { conf: cvAberto.conf, sessao: cvAberto.sessao, alvo: cvAberto.alvo } : null;
         navigator.share({ files: [arquivo] }).then(function () {
-          marcarEnviado(quem);
+          if (quem) marcarEnviado(quem);
         }).catch(function (e) {
           if (e && e.name !== 'AbortError') avisar('Não deu para enviar daqui. Use Baixar imagem.');
         });
@@ -3388,6 +3912,7 @@ Total: </pre>
 
       // Mostra na janela as mesmas marcações da lista
       function marcasConvite() {
+        if (!cvAberto || cvAberto.tipo !== 'parte') return;
         const el = document.getElementById('cv-marcas');
         const c = confDoConvite();
         const a = c ? acharAgenda(c.id, cvAberto.sessao) : null;
@@ -3418,7 +3943,7 @@ Total: </pre>
             if (t) t.value = cvAberto.obs;
           }
           desenharAberto();
-        } else if (o === 'marca') {
+        } else if (o === 'marca' && cvAberto.tipo === 'parte') {
           const c = confDoConvite();
           if (c) { cvMarcar(c, cvAberto.sessao, cvAberto.alvo, b.dataset.campo); render(); }
         }
@@ -3426,8 +3951,13 @@ Total: </pre>
       let cvTimer = null;
       elCv.addEventListener('input', function (ev) {
         if (!cvAberto) return;
-        if (ev.target.id === 'cv-nome') cvAberto.nome = ev.target.value;
-        else if (ev.target.id === 'cv-obs') { cvAberto.obs = ev.target.value; cvAberto.obsMexida = true; }
+        const id = ev.target.id;
+        if (cvAberto.tipo === 'conf') {
+          const campo = ev.target.dataset.cvc;
+          if (!campo) return;
+          cvAberto.campos[campo] = ev.target.value;
+        } else if (id === 'cv-nome') cvAberto.nome = ev.target.value;
+        else if (id === 'cv-obs') { cvAberto.obs = ev.target.value; cvAberto.obsMexida = true; }
         else return;
         clearTimeout(cvTimer);
         cvTimer = setTimeout(desenharAberto, 250);
@@ -3689,6 +4219,9 @@ Total: </pre>
           case 'cv-pdfs':
             if (c) baixarTodosPdf(c);
             break;
+          case 'cv-abrir-conf':
+            if (c) abrirConviteConf(c, alvo.dataset.chave);
+            break;
           case 'cv-abrir':
             if (c) abrirConvite(c, alvo.dataset.sessao, alvo.dataset.alvo);
             break;
@@ -3834,6 +4367,7 @@ Total: </pre>
           if (linha) linha.hidden = el.value === 'padrao';
           return;
         }
+        if (el.dataset.desj != null) { mudarDesjejum(el); return; }
         if (el.dataset.ag != null || el.dataset.ai != null) { agCampo(el, true); return; }
         const c = carregado && dados.conferencias.length ? confAtual() : null;
         if (!c) return;
