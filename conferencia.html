@@ -430,6 +430,14 @@
     .cv-conf > .cv-nota { margin: 0 0 4px !important; }
     .cf-desj { border: 1px solid var(--cf-g200); border-radius: 10px; padding: 12px 14px; margin: 16px 0 18px; background: #FFFFFF; }
     .cv-conf .cf-desj { margin: 14px 0 0; }
+    .cf-oculto { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+    .cf-aut-corpo { display: flex; gap: 16px; align-items: flex-start; margin-top: 12px; }
+    .cf-aut-foto { flex: 0 0 auto; width: 96px; height: 96px; border-radius: 50%; overflow: hidden; border: 3px solid var(--cf-gold); background: var(--cf-g50);
+      display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--cf-g600); }
+    .cf-aut-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .cf-aut-campos { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+    .cf-aut-botoes { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+    .cf-aut-botoes label { position: relative; }
     .cf-desj-campos { display: grid; grid-template-columns: 140px 132px 132px minmax(0, 1fr); gap: 10px 12px; margin-top: 12px; }
     .cf-desj-nota { margin: 6px 0 0 28px !important; font-size: 12.5px; color: var(--cf-g600); }
     .cv-lote { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 4px 0 6px; }
@@ -468,6 +476,8 @@
       .cf-desj-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .cf-desj-campos > :first-child, .cf-desj-local { grid-column: 1 / -1; }
       .cf-desj-nota { margin-left: 0 !important; }
+      .cf-aut-corpo { flex-direction: column; align-items: center; }
+      .cf-aut-campos { width: 100%; grid-template-columns: 1fr; }
       .cv-caixa { max-height: none; height: 100%; border-radius: 0; }
       .cv-corpo { flex-direction: column; padding: 14px; gap: 16px; }
       .cv-prev { width: 100%; max-width: 380px; align-self: center; }
@@ -2028,6 +2038,7 @@ Total: </pre>
       function limparExtras(o) {
         o = o && typeof o === 'object' ? o : {};
         const d = o.desjejum && typeof o.desjejum === 'object' ? o.desjejum : {};
+        const a = o.autoridade && typeof o.autoridade === 'object' ? o.autoridade : {};
         const hora = function (v, padrao) { v = txt(v).trim(); return /^\d{1,2}:\d{2}$/.test(v) ? v : padrao; };
         return {
           desjejum: {
@@ -2036,6 +2047,12 @@ Total: </pre>
             inicio: hora(d.inicio, DESJEJUM_PADRAO.inicio),
             termino: hora(d.termino, DESJEJUM_PADRAO.termino),
             local: txt(d.local).trim().slice(0, 160) || DESJEJUM_PADRAO.local
+          },
+          autoridade: {
+            tem: a.tem === true,
+            nome: txt(a.nome).trim().slice(0, 80),
+            chamado: txt(a.chamado).trim().slice(0, 80),
+            foto: txt(a.foto).length <= 40000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(txt(a.foto)) ? txt(a.foto) : ''
           }
         };
       }
@@ -3372,9 +3389,17 @@ Total: </pre>
         }
         return {
           estilo: 'conf', foto: FOTO_CONF, tituloPdf: x.arquivo, cartoes: cartoes, local: locais.join(' · '), transmissao: transmissao,
+          autoridade: autoridadeDoConvite(c, x),
           rotulo: campos.rotulo.trim(), titulo: campos.titulo.trim(), destaque: campos.destaque.trim(),
           subtitulo: campos.subtitulo.trim(), mensagem: campos.mensagem.trim(), rodape: campos.rodape.trim()
         };
+      }
+
+      // Só nos convites das sessões (o desjejum é com a presidência da estaca)
+      function autoridadeDoConvite(c, x) {
+        const au = extrasDe(c.id).autoridade;
+        if (x.tipo === 'desjejum' || !au.tem || !au.nome) return null;
+        return { nome: au.nome, chamado: au.chamado, foto: au.foto };
       }
 
       function caminhoArredondado(ctx, x, y, w, h, r) {
@@ -3671,6 +3696,7 @@ Total: </pre>
         ctx.stroke();
 
         blocoConf(ctx, e, k, y0, true);
+        if (e.autoridade) seloAutoridade(ctx, e.autoridade);
       }
 
       function htmlConvitesConferencia(c) {
@@ -3683,7 +3709,7 @@ Total: </pre>
             '<div class="cv-marcas"><button type="button" class="cv-marca abrir" data-acao="cv-abrir-conf" data-chave="' + esc(x.chave) + '">' +
             ICON.imagem + 'Convite</button></div></div>';
         }).join('');
-        return h + htmlDesjejum(c) + '</section><h3 class="cv-sec-tit">Convites das partes</h3>';
+        return h + htmlAutoridade(c) + htmlDesjejum(c) + '</section><h3 class="cv-sec-tit">Convites das partes</h3>';
       }
 
       const CAMPOS_CONF = [['rotulo', 'Chamada', 60, 1], ['titulo', 'Título', 60, 1], ['destaque', 'Destaque (letra cursiva)', 60, 1],
@@ -3704,6 +3730,133 @@ Total: </pre>
           }).join('') +
           '<p class="cv-nota">' + (x.tipo === 'desjejum' ? 'Dia, horário e local vêm do desjejum marcado no Checklist.' : 'Datas, horários e endereço vêm das agendas.') +
           ' Deixe um campo vazio para tirá-lo do convite.</p>', '');
+      }
+
+      /* ---------- Autoridade que preside (aparece no canto dos convites das sessões) ---------- */
+      const FOTO_AUT_MAX = 36000;   // a foto vai junto dos ajustes, numa célula da planilha
+
+      function htmlAutoridade(c) {
+        if ((dados.versao || 0) < 4) return '';
+        const au = extrasDe(c.id).autoridade;
+        let h = '<div class="cf-desj cf-aut"><label class="cf-check-linha"><input type="checkbox" data-aut="tem"' + (au.tem ? ' checked' : '') + '>' +
+          '<span><strong>Presidida por autoridade geral ou de área</strong> nesta conferência</span></label>';
+        if (au.tem) {
+          h += '<div class="cf-aut-corpo">' +
+            '<div class="cf-aut-foto">' + (au.foto ? '<img src="' + au.foto + '" alt="Foto de ' + esc(au.nome || 'autoridade') + '">' : '<span>Sem foto</span>') + '</div>' +
+            '<div class="cf-aut-campos">' +
+              '<label class="ag-campo"><span>Nome</span><input data-aut="nome" maxlength="80" placeholder="Ex.: Élder Martins" value="' + esc(au.nome) + '"></label>' +
+              '<label class="ag-campo"><span>Chamado</span><input data-aut="chamado" maxlength="80" placeholder="Ex.: Setenta de Área" value="' + esc(au.chamado) + '"></label>' +
+              '<div class="cf-aut-botoes"><label class="cf-btn cf-btn-peq">' + (au.foto ? 'Trocar foto' : 'Escolher foto') +
+                '<input type="file" accept="image/*" data-aut="foto" class="cf-oculto"></label>' +
+                (au.foto ? '<button type="button" class="cf-btn cf-btn-peq" data-acao="aut-sem-foto">Tirar foto</button>' : '') + '</div>' +
+            '</div></div>' +
+            '<p class="cf-desj-nota">Aparece no canto dos convites das sessões: foto, "Presidida por", nome e chamado.</p>';
+        } else {
+          h += '<p class="cf-desj-nota">Marque na conferência presidida por uma autoridade, para o nome e a foto saírem nos convites.</p>';
+        }
+        return h + '</div>';
+      }
+
+      function gravarAutoridade(c, mudar) {
+        const ex = JSON.parse(JSON.stringify(extrasDe(c.id)));
+        mudar(ex.autoridade);
+        gravarExtras(c.id, limparExtras(ex));
+        render();
+      }
+
+      function mudarAutoridade(el) {
+        const c = carregado && dados.conferencias.length ? confAtual() : null;
+        if (!c) return;
+        const k = el.dataset.aut;
+        if (k === 'foto') {
+          const arquivo = el.files && el.files[0];
+          if (!arquivo) return;
+          avisar('Preparando a foto...');
+          lerFotoAutoridade(arquivo).then(function (foto) {
+            gravarAutoridade(c, function (au) { au.foto = foto; });
+            avisar('Foto guardada.');
+          }).catch(function () { avisar('Não deu para abrir essa foto. Tente uma em JPG ou PNG.'); });
+          return;
+        }
+        gravarAutoridade(c, function (au) {
+          if (k === 'tem') au.tem = el.checked;
+          else au[k] = el.value;
+        });
+      }
+
+      // Corta a foto em quadrado (puxando para o alto, onde fica o rosto) e reduz até caber na planilha
+      function lerFotoAutoridade(arquivo) {
+        return new Promise(function (ok, erro) {
+          const url = URL_OBJ.createObjectURL(arquivo);
+          const img = new Image();
+          img.onload = function () {
+            URL_OBJ.revokeObjectURL(url);
+            const lado = Math.min(img.naturalWidth, img.naturalHeight);
+            const sx = (img.naturalWidth - lado) / 2;
+            const sy = (img.naturalHeight - lado) * 0.25;
+            let tam = 320, q = 0.86, foto = '';
+            for (let i = 0; i < 12; i++) {
+              const cv = document.createElement('canvas');
+              cv.width = cv.height = tam;
+              const ctx = cv.getContext('2d');
+              ctx.imageSmoothingQuality = 'high';
+              ctx.drawImage(img, sx, sy, lado, lado, 0, 0, tam, tam);
+              foto = cv.toDataURL('image/jpeg', q);
+              if (foto.length <= FOTO_AUT_MAX) break;
+              if (q > 0.55) q -= 0.1; else tam = Math.round(tam * 0.85);
+            }
+            if (!foto || foto.length > FOTO_AUT_MAX) erro(new Error('grande')); else ok(foto);
+          };
+          img.onerror = function () { URL_OBJ.revokeObjectURL(url); erro(new Error('foto')); };
+          img.src = url;
+        });
+      }
+
+      // Selo no canto de cima: foto redonda, "Presidida por", nome e chamado
+      function seloAutoridade(ctx, a) {
+        const L = CV.L, w = 270, x = L - 50 - w, y = 50, cx = x + w / 2;
+        const diam = a.img ? 150 : 0;
+        ctx.font = fonteCv(700, 26);
+        const nome = equilibrar(function (ww) { return linhasRicas(ctx, [{ t: a.nome, b: true }], 26, ww); }, w - 30).linhas;
+        const cham = a.chamado ? equilibrar(function (ww) { return linhasRicas(ctx, [{ t: a.chamado }], 19, ww); }, w - 30).linhas : [];
+        const texto = function (linha) { return linha.palavras.map(function (p) { return p.partes.map(function (pt) { return pt.t; }).join(''); }).join(' '); };
+        const h = 24 + (diam ? diam + 22 : 0) + 22 + 12 + nome.length * 31 + (cham.length ? 6 + cham.length * 25 : 0) + 20;
+        caminhoArredondado(ctx, x, y, w, h, 18);
+        ctx.fillStyle = 'rgba(15,34,56,.82)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(226,188,110,.7)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        let yy = y + 24;
+        if (diam) {
+          const r = diam / 2, py = yy + r;
+          ctx.save();
+          ctx.beginPath(); ctx.arc(cx, py, r, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
+          ctx.drawImage(a.img, cx - r, py - r, diam, diam);
+          ctx.restore();
+          ctx.beginPath(); ctx.arc(cx, py, r, 0, Math.PI * 2);
+          ctx.strokeStyle = CVC.ouro; ctx.lineWidth = 4; ctx.stroke();
+          yy += diam + 22;
+        }
+        yy += 16;
+        textoEspacado(ctx, true, 'Presidida por', fonteCv(700, 15), 4, CVC.ouro, cx, yy, w - 20, 0);
+        ctx.textAlign = 'center';
+        ctx.font = fonteCv(700, 26);
+        ctx.fillStyle = CVC.branco;
+        yy += 6;
+        nome.forEach(function (l) { yy += 31; ctx.fillText(texto(l), cx, yy); });
+        if (cham.length) {
+          yy += 6;
+          ctx.font = fonteCv(500, 19);
+          ctx.fillStyle = 'rgba(255,255,255,.85)';
+          cham.forEach(function (l) { yy += 25; ctx.fillText(texto(l), cx, yy); });
+        }
+      }
+
+      // A foto da autoridade precisa estar carregada antes de desenhar
+      function comFotoAutoridade(d) {
+        if (!d || !d.autoridade || !d.autoridade.foto) return Promise.resolve(d);
+        return prepararConvite({ src: d.autoridade.foto }).then(function (img) { d.autoridade.img = img; return d; });
       }
 
       /* ---------- Janela ---------- */
@@ -3783,11 +3936,12 @@ Total: </pre>
         const v = ++cvAberto.versao;
         const botoes = elCv.querySelectorAll('[data-cv="enviar"], [data-cv="baixar"], [data-cv="pdf"]');
         botoes.forEach(function (x) { x.disabled = true; });
-        prepararConvite(fotoAberta()).then(function (img) {
+        const d = especAberto();
+        if (!d) { fecharConvite(); return; }
+        Promise.all([prepararConvite(fotoAberta()), comFotoAutoridade(d)]).then(function (r) {
+          const img = r[0];
           if (!cvAberto || v !== cvAberto.versao) return;
           const cv = document.getElementById('cv-canvas');
-          const d = especAberto();
-          if (!d) { fecharConvite(); return; }
           desenharConvite(cv, d, img);
           const msg = document.getElementById('cv-prev-msg');
           if (msg) msg.hidden = true;
@@ -3876,8 +4030,8 @@ Total: </pre>
         const d = especAberto();
         const arquivo = nomeArquivoConvite('pdf');
         if (!d) return;
-        prepararConvite(fotoAberta()).then(function (img) {
-          return pdfDoConvite(document.createElement('canvas'), d, img);
+        Promise.all([prepararConvite(fotoAberta()), comFotoAutoridade(d)]).then(function (r) {
+          return pdfDoConvite(document.createElement('canvas'), d, r[0]);
         }).then(function (pdf) {
           baixarArquivo(pdf, arquivo);
         }).catch(function () { avisar('Não deu para gerar o PDF.'); });
@@ -4263,6 +4417,9 @@ Total: </pre>
           case 'cv-pdfs':
             if (c) baixarTodosPdf(c);
             break;
+          case 'aut-sem-foto':
+            if (c) gravarAutoridade(c, function (au) { au.foto = ''; });
+            break;
           case 'cv-abrir-conf':
             if (c) abrirConviteConf(c, alvo.dataset.chave);
             break;
@@ -4412,6 +4569,7 @@ Total: </pre>
           return;
         }
         if (el.dataset.desj != null) { mudarDesjejum(el); return; }
+        if (el.dataset.aut != null) { mudarAutoridade(el); return; }
         if (el.dataset.ag != null || el.dataset.ai != null) { agCampo(el, true); return; }
         const c = carregado && dados.conferencias.length ? confAtual() : null;
         if (!c) return;
