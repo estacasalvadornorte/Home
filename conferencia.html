@@ -435,6 +435,11 @@
     .cf-aut-foto { flex: 0 0 auto; width: 96px; height: 96px; border-radius: 50%; overflow: hidden; border: 3px solid var(--cf-gold); background: var(--cf-g50);
       display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--cf-g600); }
     .cf-aut-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .cf-aut-enquadrar { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 8px; width: 120px; }
+    canvas.cf-aut-foto { width: 112px; height: 112px; cursor: grab; touch-action: none; }
+    canvas.cf-aut-foto:active { cursor: grabbing; }
+    .cf-aut-zoom { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; font-size: 11.5px; font-weight: 600; color: var(--cf-g600); }
+    .cf-aut-zoom input { width: 100%; accent-color: var(--cf-navy); }
     .cf-aut-campos { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
     .cf-aut-botoes { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
     .cf-aut-botoes label { position: relative; }
@@ -2052,9 +2057,16 @@ Total: </pre>
             tem: a.tem === true,
             nome: txt(a.nome).trim().slice(0, 80),
             chamado: txt(a.chamado).trim().slice(0, 80),
-            foto: txt(a.foto).length <= 40000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(txt(a.foto)) ? txt(a.foto) : ''
+            foto: txt(a.foto).length <= 40000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(txt(a.foto)) ? txt(a.foto) : '',
+            // Enquadramento da foto no círculo: centro (x, y de 0 a 1) e aproximação (z de 1 a 3)
+            enq: limparEnq(a.enq)
           }
         };
+      }
+      function limparEnq(e) {
+        e = e && typeof e === 'object' ? e : {};
+        const num = function (v, min, max, padrao) { v = Number(v); return isFinite(v) ? Math.max(min, Math.min(max, v)) : padrao; };
+        return { x: num(e.x, 0, 1, 0.5), y: num(e.y, 0, 1, 0.4), z: num(e.z, 1, 3, 1) };
       }
       function extrasDe(conf) {
         const e = (dados.extras || []).filter(function (x) { return x.conferencia === conf; })[0];
@@ -3399,7 +3411,7 @@ Total: </pre>
       function autoridadeDoConvite(c, x) {
         const au = extrasDe(c.id).autoridade;
         if (x.tipo === 'desjejum' || !au.tem || !au.nome) return null;
-        return { nome: au.nome, chamado: au.chamado, foto: au.foto };
+        return { nome: au.nome, chamado: au.chamado, foto: au.foto, enq: au.enq };
       }
 
       function caminhoArredondado(ctx, x, y, w, h, r) {
@@ -3742,7 +3754,12 @@ Total: </pre>
           '<span><strong>Presidida por autoridade geral ou de área</strong> nesta conferência</span></label>';
         if (au.tem) {
           h += '<div class="cf-aut-corpo">' +
-            '<div class="cf-aut-foto">' + (au.foto ? '<img src="' + au.foto + '" alt="Foto de ' + esc(au.nome || 'autoridade') + '">' : '<span>Sem foto</span>') + '</div>' +
+            '<div class="cf-aut-enquadrar">' +
+              (au.foto
+                ? '<canvas class="cf-aut-foto" data-aut-enq width="240" height="240" role="img" aria-label="Foto de ' + esc(au.nome || 'autoridade') + '. Arraste para enquadrar"></canvas>' +
+                  '<label class="cf-aut-zoom"><span>Aproximar</span><input type="range" data-aut="zoom" min="1" max="3" step="0.05" value="' + au.enq.z + '"></label>'
+                : '<div class="cf-aut-foto"><span>Sem foto</span></div>') +
+            '</div>' +
             '<div class="cf-aut-campos">' +
               '<label class="ag-campo"><span>Nome</span><input data-aut="nome" maxlength="80" placeholder="Ex.: Élder Martins" value="' + esc(au.nome) + '"></label>' +
               '<label class="ag-campo"><span>Chamado</span><input data-aut="chamado" maxlength="80" placeholder="Ex.: Setenta de Área" value="' + esc(au.chamado) + '"></label>' +
@@ -3750,7 +3767,8 @@ Total: </pre>
                 '<input type="file" accept="image/*" data-aut="foto" class="cf-oculto"></label>' +
                 (au.foto ? '<button type="button" class="cf-btn cf-btn-peq" data-acao="aut-sem-foto">Tirar foto</button>' : '') + '</div>' +
             '</div></div>' +
-            '<p class="cf-desj-nota">Aparece no canto dos convites das sessões: foto, "Presidida por", nome e chamado.</p>';
+            '<p class="cf-desj-nota">' + (au.foto ? 'Arraste a foto para enquadrar o rosto e use a barra para aproximar. ' : '') +
+              'Aparece no canto dos convites das sessões: foto, "Presidida por", nome e chamado.</p>';
         } else {
           h += '<p class="cf-desj-nota">Marque na conferência presidida por uma autoridade, para o nome e a foto saírem nos convites.</p>';
         }
@@ -3758,6 +3776,7 @@ Total: </pre>
       }
 
       function gravarAutoridade(c, mudar) {
+        autPrevia = null;
         const ex = JSON.parse(JSON.stringify(extrasDe(c.id)));
         mudar(ex.autoridade);
         gravarExtras(c.id, limparExtras(ex));
@@ -3773,9 +3792,14 @@ Total: </pre>
           if (!arquivo) return;
           avisar('Preparando a foto...');
           lerFotoAutoridade(arquivo).then(function (foto) {
-            gravarAutoridade(c, function (au) { au.foto = foto; });
+            gravarAutoridade(c, function (au) { au.foto = foto; au.enq = { x: 0.5, y: 0.4, z: 1 }; });
             avisar('Foto guardada.');
           }).catch(function () { avisar('Não deu para abrir essa foto. Tente uma em JPG ou PNG.'); });
+          return;
+        }
+        if (k === 'zoom') {
+          const enq = autEnqAtual(c, Number(el.value));
+          gravarAutoridade(c, function (au) { au.enq = enq; });
           return;
         }
         gravarAutoridade(c, function (au) {
@@ -3784,32 +3808,106 @@ Total: </pre>
         });
       }
 
-      // Corta a foto em quadrado (puxando para o alto, onde fica o rosto) e reduz até caber na planilha
+      /* Enquadramento da foto: arrastar move, a barra aproxima. Só grava ao soltar. */
+      let autArraste = null;    // { c, x0, y0, enq0, iw, ih, lado }
+      let autPrevia = null;     // enquadramento mostrado enquanto mexe, ainda não gravado
+      function autEnqAtual(c, z) {
+        const au = extrasDe(c.id).autoridade;
+        const base = autPrevia || au.enq;
+        const img = autImg && autImg.src === au.foto ? autImg.img : null;
+        const enq = { x: base.x, y: base.y, z: z == null ? base.z : z };
+        return img ? prenderEnq(enq, img.naturalWidth, img.naturalHeight) : enq;
+      }
+      let autImg = null;        // { src, img } da foto carregada para a prévia
+      function previaAutoridade() {
+        const cv = elApp.querySelector('[data-aut-enq]');
+        const c = carregado && dados.conferencias.length ? confAtual() : null;
+        if (!cv || !c) return;
+        const au = extrasDe(c.id).autoridade;
+        const desenhar = function (img) {
+          const enq = autPrevia || au.enq;
+          const r = recorteFoto(img.naturalWidth, img.naturalHeight, enq);
+          const ctx = cv.getContext('2d');
+          ctx.clearRect(0, 0, cv.width, cv.height);
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, r.sx, r.sy, r.lado, r.lado, 0, 0, cv.width, cv.height);
+        };
+        if (autImg && autImg.src === au.foto) { desenhar(autImg.img); return; }
+        const img = new Image();
+        img.onload = function () { autImg = { src: au.foto, img: img }; desenhar(img); };
+        img.src = au.foto;
+      }
+      elApp.addEventListener('pointerdown', function (ev) {
+        const cv = ev.target.closest('[data-aut-enq]');
+        const c = cv && carregado && dados.conferencias.length ? confAtual() : null;
+        if (!c || !autImg) return;
+        ev.preventDefault();
+        const au = extrasDe(c.id).autoridade;
+        const iw = autImg.img.naturalWidth, ih = autImg.img.naturalHeight;
+        autArraste = { c: c, cv: cv, x0: ev.clientX, y0: ev.clientY, enq0: autPrevia || au.enq, iw: iw, ih: ih,
+          lado: recorteFoto(iw, ih, autPrevia || au.enq).lado, escala: cv.getBoundingClientRect().width };
+        try { cv.setPointerCapture(ev.pointerId); } catch (e) {}
+      });
+      elApp.addEventListener('pointermove', function (ev) {
+        if (!autArraste) return;
+        const a = autArraste;
+        // Arrastar a foto para a direita mostra o que está à esquerda
+        const fator = a.lado / a.escala;
+        autPrevia = prenderEnq({ x: a.enq0.x - (ev.clientX - a.x0) * fator / a.iw, y: a.enq0.y - (ev.clientY - a.y0) * fator / a.ih, z: a.enq0.z }, a.iw, a.ih);
+        previaAutoridade();
+      });
+      const soltarFoto = function () {
+        if (!autArraste) return;
+        const c = autArraste.c;
+        autArraste = null;
+        if (autPrevia) {
+          const enq = autPrevia;
+          autPrevia = null;
+          gravarAutoridade(c, function (au) { au.enq = enq; });
+        }
+      };
+      elApp.addEventListener('pointerup', soltarFoto);
+      elApp.addEventListener('pointercancel', soltarFoto);
+
+      // Reduz a foto até caber na planilha; o corte redondo é feito na hora de desenhar, com o enquadramento escolhido
       function lerFotoAutoridade(arquivo) {
         return new Promise(function (ok, erro) {
           const url = URL_OBJ.createObjectURL(arquivo);
           const img = new Image();
           img.onload = function () {
             URL_OBJ.revokeObjectURL(url);
-            const lado = Math.min(img.naturalWidth, img.naturalHeight);
-            const sx = (img.naturalWidth - lado) / 2;
-            const sy = (img.naturalHeight - lado) * 0.25;
-            let tam = 320, q = 0.86, foto = '';
-            for (let i = 0; i < 12; i++) {
+            const iw = img.naturalWidth, ih = img.naturalHeight;
+            let tam = 460, q = 0.84, foto = '';
+            for (let i = 0; i < 14; i++) {
+              const esc = Math.min(1, tam / Math.max(iw, ih));
               const cv = document.createElement('canvas');
-              cv.width = cv.height = tam;
+              cv.width = Math.round(iw * esc);
+              cv.height = Math.round(ih * esc);
               const ctx = cv.getContext('2d');
               ctx.imageSmoothingQuality = 'high';
-              ctx.drawImage(img, sx, sy, lado, lado, 0, 0, tam, tam);
+              ctx.drawImage(img, 0, 0, cv.width, cv.height);
               foto = cv.toDataURL('image/jpeg', q);
               if (foto.length <= FOTO_AUT_MAX) break;
-              if (q > 0.55) q -= 0.1; else tam = Math.round(tam * 0.85);
+              if (q > 0.6) q -= 0.08; else tam = Math.round(tam * 0.88);
             }
             if (!foto || foto.length > FOTO_AUT_MAX) erro(new Error('grande')); else ok(foto);
           };
           img.onerror = function () { URL_OBJ.revokeObjectURL(url); erro(new Error('foto')); };
           img.src = url;
         });
+      }
+
+      // Pedaço quadrado da foto que entra no círculo
+      function recorteFoto(iw, ih, enq) {
+        const lado = Math.min(iw, ih) / Math.max(1, enq.z);
+        const cx = Math.max(lado / 2, Math.min(iw - lado / 2, enq.x * iw));
+        const cy = Math.max(lado / 2, Math.min(ih - lado / 2, enq.y * ih));
+        return { sx: cx - lado / 2, sy: cy - lado / 2, lado: lado };
+      }
+      // Prende o centro dentro da foto, para o círculo nunca mostrar borda vazia
+      function prenderEnq(enq, iw, ih) {
+        const r = recorteFoto(iw, ih, enq);
+        return { x: (r.sx + r.lado / 2) / iw, y: (r.sy + r.lado / 2) / ih, z: enq.z };
       }
 
       // Selo no canto de cima: foto redonda, "Presidida por", nome e chamado
@@ -3832,7 +3930,9 @@ Total: </pre>
           const r = diam / 2, py = yy + r;
           ctx.save();
           ctx.beginPath(); ctx.arc(cx, py, r, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
-          ctx.drawImage(a.img, cx - r, py - r, diam, diam);
+          const rc = recorteFoto(a.img.naturalWidth, a.img.naturalHeight, a.enq || limparEnq({}));
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(a.img, rc.sx, rc.sy, rc.lado, rc.lado, cx - r, py - r, diam, diam);
           ctx.restore();
           ctx.beginPath(); ctx.arc(cx, py, r, 0, Math.PI * 2);
           ctx.strokeStyle = CVC.ouro; ctx.lineWidth = 4; ctx.stroke();
@@ -4217,6 +4317,7 @@ Total: </pre>
         elApp.querySelectorAll('[data-faixa]').forEach(function (f) { if (rolagens[f.dataset.faixa]) f.scrollLeft = rolagens[f.dataset.faixa]; });
         if (document.getElementById('ed-pn')) atualizarPrevia();
         if (cvAberto) marcasConvite();
+        if (elApp.querySelector('[data-aut-enq]')) previaAutoridade();
       }
 
       function digitando() {
@@ -4225,7 +4326,7 @@ Total: </pre>
       }
       // Não redesenha a tela enquanto alguém está digitando ou com um formulário aberto
       function renderSeguro() {
-        if (digitando() || editando || novaAberta || sujo || salvando) { renderAdiado = true; atualizarStatus(); return; }
+        if (digitando() || editando || novaAberta || sujo || salvando || autArraste) { renderAdiado = true; atualizarStatus(); return; }
         render();
       }
 
@@ -4595,6 +4696,11 @@ Total: </pre>
       elApp.addEventListener('input', function (ev) {
         const el = ev.target;
         if (el.dataset.ag != null || el.dataset.ai != null) { agCampo(el, false); return; }
+        if (el.dataset.aut === 'zoom') {
+          const c = carregado && dados.conferencias.length ? confAtual() : null;
+          if (c) { autPrevia = null; autPrevia = autEnqAtual(c, Number(el.value)); previaAutoridade(); }
+          return;
+        }
         if (el.dataset.nome != null) return;
         if (el.closest('.cf-ed-form, .cf-ed-conf, .cf-form-nova')) sujo = true;
         if (el.id === 'ed-pn' || el.id === 'ed-pun') atualizarPrevia();
