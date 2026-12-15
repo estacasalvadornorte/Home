@@ -1100,6 +1100,7 @@ Total: </pre>
       // Agendas
       const MIN_HINO = 5;   // minutos de cada hino cantado entre os discursos
       const ENDERECO_PADRAO = 'R. Silveira Martins, 460 - Cabula, Salvador - BA, 41150-000';
+      const CAPELA_TRANSMISSAO = 'capela de Cajazeiras';
       const EXTRAS_SESSAO = '_extras';   // linha da aba Agendas que guarda os ajustes da conferência (desjejum)
       const DESJEJUM_PADRAO = { dia: 1, inicio: '08:30', termino: '09:30', local: 'Sala do Instituto, R. Silveira Martins, 460 - Cabula, Salvador - BA' };
       // Tarefas da lista padrão que só valem quando há desjejum (as criadas depois são reconhecidas pelo texto)
@@ -1947,6 +1948,8 @@ Total: </pre>
         return {
           titulo: txt(o.titulo).slice(0, 100),
           local: o.local == null ? ENDERECO_PADRAO : txt(o.local).slice(0, 160),
+          // Transmissão para a capela de Cajazeiras: sem marcação guardada, só a Sessão Geral vem marcada
+          transmissao: o.transmissao == null ? /geral/i.test(txt(o.titulo)) : o.transmissao === true,
           dia: ['-1', '0', '1'].indexOf(String(o.dia)) >= 0 ? Number(o.dia) : 0,
           preludio: txt(o.preludio).slice(0, 5),
           inicio: txt(o.inicio).slice(0, 5),
@@ -2380,6 +2383,8 @@ Total: </pre>
           rotuloCampo('ag-d3 ag-m1', 'Início', entradaAg('inicio', s.inicio, 'time')) +
           rotuloCampo('ag-d3 ag-m1', 'Término', entradaAg('termino', s.termino, 'time')) +
           rotuloCampo('ag-d12', 'Endereço', entradaAg('local', s.local, 'text', ' maxlength="160" placeholder="Rua, número, bairro e cidade"')) +
+          '<label class="cf-check-linha ag-check ag-d12"><input type="checkbox" data-ag="transmissao"' + (s.transmissao ? ' checked' : '') + '>' +
+            '<span>Transmissão para a ' + CAPELA_TRANSMISSAO + '</span></label>' +
           pessoa('preside', 'Preside', 'Chamado de quem preside', 'Ex.: Setenta de Área') +
           pessoa('dirige', 'Dirige', 'Chamado de quem dirige', 'Ex.: 2º Conselheiro da Estaca') +
           rotuloCampo('ag-d12', 'Reconhecimentos', '<textarea data-ag="reconhecimentos" rows="2" maxlength="600" placeholder="Autoridades e líderes presentes">' + esc(s.reconhecimentos) + '</textarea>') +
@@ -2552,6 +2557,7 @@ Total: </pre>
             '<h1>' + esc(s.titulo.trim() || 'Sessão') + '</h1>' +
             '<p>' + esc(diaDaSessao(s) + (data ? ', ' + data : '')) + '</p>' +
             (s.local.trim() ? '<p class="ag-f-end">' + esc(s.local.trim()) + '</p>' : '') +
+            (s.transmissao ? '<p class="ag-f-end">Transmissão para a ' + CAPELA_TRANSMISSAO + '</p>' : '') +
           '</header>' +
           '<div class="ag-f-grade">' +
             campo('Horário', horas ? esc(horas) : linhaEmBranco(), true) +
@@ -3322,7 +3328,7 @@ Total: </pre>
       // Textos de cada convite (todos podem ser mudados na janela antes de baixar)
       function textosConf(x) {
         if (x.tipo === 'publico') {
-          return { rotulo: 'Venha participar da', titulo: 'Conferência', destaque: 'de Estaca', subtitulo: 'Estaca Salvador Brasil Norte',
+          return { rotulo: 'Venha participar da', titulo: 'Conferência', destaque: 'da Estaca', subtitulo: 'Estaca Salvador Brasil Norte',
             mensagem: '', rodape: 'Esperamos por você!' };
         }
         if (x.tipo === 'desjejum') {
@@ -3357,8 +3363,15 @@ Total: </pre>
           });
           locais = semRepetir(x.sessoes.map(function (a) { return a.dados.local.trim(); }));
         }
+        // "Sessão Geral com transmissão para a capela de Cajazeiras" (ou "Com transmissão..." quando são todas)
+        const comTransmissao = x.sessoes.filter(function (a) { return a.dados.transmissao; });
+        let transmissao = '';
+        if (comTransmissao.length) {
+          transmissao = (comTransmissao.length === x.sessoes.length ? 'Com transmissão'
+            : listaE(comTransmissao.map(function (a) { return a.dados.titulo.trim() || 'Sessão'; })) + ' com transmissão') + ' para a ' + CAPELA_TRANSMISSAO;
+        }
         return {
-          estilo: 'conf', foto: FOTO_CONF, tituloPdf: x.arquivo, cartoes: cartoes, local: locais.join(' · '),
+          estilo: 'conf', foto: FOTO_CONF, tituloPdf: x.arquivo, cartoes: cartoes, local: locais.join(' · '), transmissao: transmissao,
           rotulo: campos.rotulo.trim(), titulo: campos.titulo.trim(), destaque: campos.destaque.trim(),
           subtitulo: campos.subtitulo.trim(), mensagem: campos.mensagem.trim(), rodape: campos.rodape.trim()
         };
@@ -3533,9 +3546,40 @@ Total: </pre>
           }
           y += h;
         }
+        // Transmissão, com o ícone de ondas
+        if (e.transmissao) {
+          y += 52 * k;
+          const tt = Math.round(22 * k);
+          const r = equilibrar(function (w) { return linhasRicas(ctx, [{ t: e.transmissao, b: true }], tt, w); }, max - 60);
+          if (desenhar) {
+            r.linhas.forEach(function (linha, i) {
+              const t = linha.palavras.map(function (p) { return p.partes.map(function (pt) { return pt.t; }).join(''); }).join(' ');
+              ctx.font = fonteCv(700, tt);
+              const lw = ctx.measureText(t).width;
+              const yy = y + i * 32 * k;
+              const x = cx - lw / 2 + 14 * k;
+              if (i === 0) {
+                const px = x - 26 * k, py = yy - 8 * k;
+                ctx.fillStyle = CVC.ouro;
+                ctx.strokeStyle = CVC.ouro;
+                ctx.lineWidth = 2.2 * k;
+                ctx.lineCap = 'round';
+                ctx.beginPath(); ctx.arc(px, py, 3.4 * k, 0, Math.PI * 2); ctx.fill();
+                [8, 14].forEach(function (rr) {
+                  ctx.beginPath(); ctx.arc(px, py, rr * k, -Math.PI / 4, Math.PI / 4); ctx.stroke();
+                  ctx.beginPath(); ctx.arc(px, py, rr * k, Math.PI * 3 / 4, Math.PI * 5 / 4); ctx.stroke();
+                });
+              }
+              ctx.fillStyle = CVC.ouro;
+              ctx.textAlign = 'left';
+              ctx.fillText(t, x, yy);
+            });
+          }
+          y += (r.linhas.length - 1) * 32 * k;
+        }
         // Local com o marcador
         if (e.local) {
-          y += 50 * k;
+          y += (e.transmissao ? 42 : 50) * k;
           const tl = Math.round(22 * k);
           const r = equilibrar(function (w) { return linhasRicas(ctx, [{ t: e.local }], tl, w); }, max - 60);
           if (desenhar) {
