@@ -445,6 +445,8 @@
     .cf-aut-botoes label { position: relative; }
     .cf-desj-campos { display: grid; grid-template-columns: 140px 132px 132px minmax(0, 1fr); gap: 10px 12px; margin-top: 12px; }
     .cf-desj-nota { margin: 6px 0 0 28px !important; font-size: 12.5px; color: var(--cf-g600); }
+    .cv-junto { display: block; margin-top: 3px; font-size: 12.5px; font-weight: 600; color: var(--cf-navy); }
+    .cv-nota-junto { padding: 8px 10px; border-radius: 8px; background: var(--cf-g50); color: var(--cf-navy) !important; }
     .cv-lote { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 4px 0 6px; }
     .cv-lote .cv-nota { margin: 0 !important; }
     .cv-marca.abrir { color: var(--cf-navy); border-color: var(--cf-navy); }
@@ -2871,19 +2873,21 @@ Total: </pre>
         }
         const grupos = sessoes.map(function (a) { const g = convitesDaSessao(a); g.a = a; return g; });
         const conferencia = htmlConvitesConferencia(c);
+        // Conta convites por pessoa: quem tem várias partes recebe um convite só
         let total = 0, enviados = 0, confirmados = 0, semNome = 0;
         const conta = { todos: 0, enviar: 0, confirmar: 0, confirmados: 0 };
-        grupos.forEach(function (g) {
-          semNome += g.semNome.length;
-          g.lista.forEach(function (x) {
-            total++;
-            if (x.sit.enviado) enviados++;
-            if (x.sit.confirmado) confirmados++;
-            conta.todos++;
-            if (!x.sit.enviado) conta.enviar++;
-            else if (!x.sit.confirmado) conta.confirmar++;
-            else conta.confirmados++;
-          });
+        grupos.forEach(function (g) { semNome += g.semNome.length; });
+        const pessoas = pessoasConvidadas(c);
+        const partesPorChave = {};
+        pessoas.forEach(function (p) {
+          partesPorChave[chavePessoa(p.nome)] = p.partes;
+          total++;
+          if (p.sit.enviado) enviados++;
+          if (p.sit.confirmado) confirmados++;
+          conta.todos++;
+          if (!p.sit.enviado) conta.enviar++;
+          else if (!p.sit.confirmado) conta.confirmar++;
+          else conta.confirmados++;
         });
         const pct = total ? Math.round(confirmados * 100 / total) : 0;
 
@@ -2918,7 +2922,10 @@ Total: </pre>
             '<span class="' + (g.lista.length && nConf === g.lista.length && !g.semNome.length ? 'ok' : '') + '">' +
             esc(diaDaSessao(s).toLowerCase() + (horaFolha(s.inicio) ? ' ' + horaFolha(s.inicio) : '')) + ' · ' +
             (g.lista.length ? nConf + ' de ' + g.lista.length + (g.lista.length === 1 ? ' confirmado' : ' confirmados') : 'nenhum nome ainda') + '</span></header>';
-          h += visiveis.map(function (x) { return htmlConvite(g.a, x); }).join('');
+          h += visiveis.map(function (x) {
+            const outras = (partesPorChave[chavePessoa(x.nome)] || []).filter(function (p) { return !(p.a === g.a && p.x.alvo === x.alvo); });
+            return htmlConvite(g.a, x, outras);
+          }).join('');
           if (mostrarFalta) {
             // Junta as partes repetidas: "Testemunho (3)"
             const vezes = {};
@@ -2935,7 +2942,7 @@ Total: </pre>
         return h;
       }
 
-      function htmlConvite(a, x) {
+      function htmlConvite(a, x, outras) {
         const marca = function (campo, rotulo) {
           const on = x.sit[campo];
           return '<button type="button" class="cv-marca ' + campo + (on ? ' on' : '') + '" data-acao="cv-marca" data-sessao="' + esc(a.sessao) + '" ' +
@@ -2944,7 +2951,10 @@ Total: </pre>
         return '<div class="cv-item">' +
           '<div class="cv-txt"><span class="cv-papel">' + esc(x.papel) + '</span>' +
             '<span class="cv-nome">' + esc(x.nome) + (x.compl ? ' <small>· ' + esc(x.compl) + '</small>' : '') + '</span>' +
-            (x.det ? '<span class="cv-det">' + esc(x.det) + '</span>' : '') + '</div>' +
+            (x.det ? '<span class="cv-det">' + esc(x.det) + '</span>' : '') +
+            (outras && outras.length ? '<span class="cv-junto">Mesmo convite: ' + esc(outras.map(function (p) {
+              return p.x.papel + (p.a === a ? '' : ' (' + (p.a.dados.titulo.trim() || 'Sessão sem nome') + ')');
+            }).join('; ')) + '</span>' : '') + '</div>' +
           '<div class="cv-marcas">' +
             '<button type="button" class="cv-marca abrir" data-acao="cv-abrir" data-sessao="' + esc(a.sessao) + '" data-alvo="' + esc(x.alvo) + '">' + ICON.imagem + 'Convite</button>' +
             marca('enviado', 'Enviado') + marca('confirmado', 'Confirmado') + '</div>' +
@@ -2960,12 +2970,20 @@ Total: </pre>
         const dono = alvo.slice(0, 2) === 'i:' ? s.itens.filter(function (x) { return x.id === alvo.slice(2); })[0] : s[alvo.slice(2)];
         if (!dono || !dono.nome.trim()) return;
         const sit = situacao(dono.conv, dono.nome);
-        const novo = { nome: dono.nome.trim(), enviado: sit.enviado, confirmado: sit.confirmado };
+        const novo = { enviado: sit.enviado, confirmado: sit.confirmado };
         novo[campo] = !sit[campo];
         if (campo === 'confirmado' && novo.confirmado) novo.enviado = true;
         if (campo === 'enviado' && !novo.enviado) novo.confirmado = false;
-        dono.conv = novo;
-        gravarAgenda(a);
+        // A pessoa recebe um convite só, então a marcação vale para todas as partes dela
+        const sessoesMudadas = [];
+        partesDaPessoa(c, dono.nome).forEach(function (p) {
+          const d = p.x.alvo.slice(0, 2) === 'i:' ? p.a.dados.itens.filter(function (x) { return x.id === p.x.alvo.slice(2); })[0] : p.a.dados[p.x.alvo.slice(2)];
+          if (!d) return;
+          d.conv = { nome: d.nome.trim(), enviado: novo.enviado, confirmado: novo.confirmado };
+          if (sessoesMudadas.indexOf(p.a) < 0) sessoesMudadas.push(p.a);
+        });
+        if (sessoesMudadas.indexOf(a) < 0) { dono.conv = { nome: dono.nome.trim(), enviado: novo.enviado, confirmado: novo.confirmado }; sessoesMudadas.push(a); }
+        sessoesMudadas.forEach(function (x) { gravarAgenda(x); });
       }
 
       /* ================================================================
@@ -3962,6 +3980,91 @@ Total: </pre>
       }
 
       /* ---------- Janela ---------- */
+      /* ---------- Mesma pessoa em mais de uma parte: um convite só ----------
+         A pessoa é reconhecida pelo nome escrito nas agendas (sem diferença de
+         maiúsculas e espaços). O convite junta tudo o que ela vai fazer, e as
+         marcações de Enviado e Confirmado valem para todas as partes dela. */
+      function chavePessoa(nome) { return txt(nome).trim().replace(/\s+/g, ' ').toLowerCase(); }
+
+      function partesDaPessoa(c, nome) {
+        const k = chavePessoa(nome);
+        const l = [];
+        agendasDe(c.id).forEach(function (a) {
+          convitesDaSessao(a).lista.forEach(function (x) { if (chavePessoa(x.nome) === k) l.push({ a: a, x: x }); });
+        });
+        return l;
+      }
+
+      // Situação de quem tem várias partes: enviado/confirmado só quando todas estão
+      function situacaoPessoa(sits) {
+        return {
+          enviado: sits.every(function (s) { return s.enviado; }),
+          confirmado: sits.every(function (s) { return s.confirmado; })
+        };
+      }
+
+      // Todas as pessoas convidadas da conferência, cada uma com suas partes
+      function pessoasConvidadas(c) {
+        const lista = [];
+        const porChave = {};
+        agendasDe(c.id).forEach(function (a) {
+          convitesDaSessao(a).lista.forEach(function (x) {
+            const k = chavePessoa(x.nome);
+            if (!porChave[k]) { porChave[k] = { nome: x.nome, partes: [] }; lista.push(porChave[k]); }
+            porChave[k].partes.push({ a: a, x: x });
+          });
+        });
+        lista.forEach(function (p) { p.sit = situacaoPessoa(p.partes.map(function (t) { return t.x.sit; })); });
+        return lista;
+      }
+
+      function tratamentoVarias(bs) {
+        return bs.some(function (b) { return b.casal; }) ? 'os' : (pareceFeminino(bs[0].nome) ? 'a' : 'o');
+      }
+
+      function obsVarias(bs, trat) {
+        if (bs.length === 1) return obsPadrao(bs[0], trat);
+        const tipos = semRepetir(bs.map(function (b) { return b.tipo; }));
+        const varias = semRepetir(bs.map(function (b) { return b.quando + ' ' + b.hora; })).length > 1;
+        const fim = varias ? ' cada sessão.' : '.';
+        if (tipos.length === 1 && tipos[0] === 'piano') {
+          return 'Favor confirmar presença e chegar a tempo do prelúdio' + (varias ? ' de cada sessão.' : (bs[0].preludio ? ', às ' + bs[0].preludio + '.' : '.'));
+        }
+        if (tipos.every(function (t) { return ['discurso', 'testemunho', 'oracao', 'regente'].indexOf(t) >= 0; })) {
+          return 'Favor confirmar presença e estar ' + ({ a: 'sentada', os: 'sentados' }[trat] || 'sentado') + ' ao púlpito 10 minutos antes de começar' + fim;
+        }
+        return 'Favor confirmar presença e chegar 10 minutos antes de começar' + fim;
+      }
+
+      // Convite com todas as partes da pessoa, uma embaixo da outra
+      function especVarias(bs, d) {
+        const mesmoTitulo = bs.every(function (b) { return b.titulo === bs[0].titulo; });
+        const grupos = [{ tam: 30, lh: 45, frases: [
+          [{ t: 'Gostaríamos de convidá-' + ({ a: 'la', os: 'los' }[d.trat] || 'lo') + ' para participar da' }],
+          [{ t: CV.conferencia + ':' }]
+        ] }];
+        bs.forEach(function (b, i) {
+          grupos.push({ tam: 29, lh: 41, gap: i ? 56 : 62, frases: [
+            [{ t: b.acao, b: true }],
+            [{ t: 'na sessão de ' }, { t: b.quando, b: true }].concat(b.hora ? [{ t: ', às ' }, { t: b.hora, b: true }] : [])
+          ].concat(b.detalhes.map(function (t) { return [{ t: t }]; })) });
+        });
+        return {
+          titulo: mesmoTitulo ? bs[0].titulo : 'Convite', destaque: d.nome, foto: FOTO_PARTES, grupos: grupos,
+          obs: d.obs.trim() ? 'Obs: ' + d.obs.trim() : '', tituloPdf: 'Convite - ' + d.nome
+        };
+      }
+
+      // Bases (o que vai escrito) de todas as partes da janela aberta, com os dados de agora
+      function basesAbertas() {
+        const c = confDoConvite();
+        if (!c || !cvAberto.partes) return [];
+        return cvAberto.partes.map(function (p) {
+          const a = acharAgenda(c.id, p.sessao);
+          return a ? baseConvite(c, a, p.alvo) : null;
+        }).filter(Boolean);
+      }
+
       const elCv = document.getElementById('cv-modal');
 
       function confDoConvite() {
@@ -3973,9 +4076,19 @@ Total: </pre>
         const a = acharAgenda(c.id, sessao);
         const b = a ? baseConvite(c, a, alvo) : null;
         if (!b) return;
-        const trat = tratamentoDe(b);
-        cvAberto = { tipo: 'parte', conf: c.id, sessao: sessao, alvo: alvo, b: b, nome: b.nome, trat: trat, obs: obsPadrao(b, trat), obsMexida: false, blob: null, versao: 0 };
-        janelaConvite('Convite · ' + (b.papel || b.titulo),
+        const partes = partesDaPessoa(c, b.nome);
+        cvAberto = { tipo: 'parte', conf: c.id, sessao: sessao, alvo: alvo, b: b, nome: b.nome, obsMexida: false, blob: null, versao: 0,
+          partes: partes.length > 1 ? partes.map(function (p) { return { sessao: p.a.sessao, alvo: p.x.alvo }; }) : null };
+        const bs = cvAberto.partes ? basesAbertas() : [b];
+        const trat = tratamentoVarias(bs);
+        cvAberto.trat = trat;
+        cvAberto.obs = obsVarias(bs, trat);
+        const juntas = partes.length > 1
+          ? '<p class="cv-nota cv-nota-junto">Convite único com as ' + partes.length + ' partes de ' + esc(b.nome) + ': ' +
+            esc(partes.map(function (p) { return p.x.papel + ' (' + (p.a.dados.titulo.trim() || 'Sessão sem nome') + ')'; }).join('; ')) + '.</p>'
+          : '';
+        janelaConvite('Convite · ' + (partes.length > 1 ? b.nome : (b.papel || b.titulo)),
+          juntas +
           '<label class="ag-campo"><span>Nome no convite</span><input id="cv-nome" maxlength="80" value="' + esc(b.nome) + '"></label>' +
           '<p class="cv-nota">Muda só a imagem. O nome na agenda continua como está.</p>' +
           '<div class="cv-trat" role="group" aria-label="Tratamento">' +
@@ -4021,7 +4134,12 @@ Total: </pre>
           const x = c ? convitesDaConferencia(c).filter(function (i) { return i.chave === cvAberto.chave; })[0] : null;
           return x ? especConf(c, x, cvAberto.campos) : null;
         }
-        return Object.assign({}, cvAberto.b, { nome: cvAberto.nome.trim() || cvAberto.b.nome, trat: cvAberto.trat, obs: cvAberto.obs });
+        const nome = cvAberto.nome.trim() || cvAberto.b.nome;
+        if (cvAberto.partes) {
+          const bs = basesAbertas();
+          if (bs.length > 1) return especVarias(bs, { nome: nome, trat: cvAberto.trat, obs: cvAberto.obs });
+        }
+        return Object.assign({}, cvAberto.b, { nome: nome, trat: cvAberto.trat, obs: cvAberto.obs });
       }
       function fotoAberta() { return cvAberto && cvAberto.tipo === 'conf' ? FOTO_CONF : FOTO_PARTES; }
 
@@ -4155,30 +4273,23 @@ Total: </pre>
       async function baixarTodosPdf(c) {
         if (cvLote) return;
         salvarAgendaPendente();
-        const todos = [];
-        agendasDe(c.id).forEach(function (a) {
-          convitesDaSessao(a).lista.forEach(function (x) {
-            const b = baseConvite(c, a, x.alvo);
-            if (b) todos.push({ b: b, x: x, sessao: a.dados.titulo.trim() || 'Sessão sem nome' });
-          });
-        });
-        // Só os do filtro escolhido (Todos, Falta enviar, Falta confirmar ou Confirmados)
-        const lista = todos.filter(function (t) { return passaFiltro(t.x); });
+        // Um arquivo por pessoa, só das que estão no filtro escolhido
+        const lista = pessoasConvidadas(c).filter(function (p) { return passaFiltro(p); }).map(function (p) {
+          return { nome: p.nome, bs: p.partes.map(function (t) { return baseConvite(c, t.a, t.x.alvo); }).filter(Boolean) };
+        }).filter(function (p) { return p.bs.length; });
         if (!lista.length) return;
-        // Quem tem mais de um convite ganha a parte e a sessão no nome do arquivo (contando todos, para o nome não mudar com o filtro)
-        const vezes = {};
-        todos.forEach(function (x) { const k = x.b.nome.toLowerCase(); vezes[k] = (vezes[k] || 0) + 1; });
         cvLote = { feitos: 0, total: lista.length };
         mostrarLote();
         try {
           const img = await prepararConvite(FOTO_PARTES);
           const cv = document.createElement('canvas');
           for (let i = 0; i < lista.length; i++) {
-            const x = lista[i];
-            const trat = tratamentoDe(x.b);
-            const pdf = await pdfDoConvite(cv, Object.assign({}, x.b, { trat: trat, obs: obsPadrao(x.b, trat) }), img);
-            const nome = vezes[x.b.nome.toLowerCase()] > 1 ? x.b.nome + ' - ' + x.b.papel + ', ' + x.sessao : x.b.nome;
-            baixarArquivo(pdf, nomeArquivo(nome, 'pdf'));
+            const p = lista[i];
+            const trat = tratamentoVarias(p.bs);
+            const obs = obsVarias(p.bs, trat);
+            const d = p.bs.length > 1 ? especVarias(p.bs, { nome: p.nome, trat: trat, obs: obs }) : Object.assign({}, p.bs[0], { trat: trat, obs: obs });
+            const pdf = await pdfDoConvite(cv, d, img);
+            baixarArquivo(pdf, nomeArquivo(p.nome, 'pdf'));
             cvLote.feitos = i + 1;
             mostrarLote();
             await esperar(350);   // um intervalo entre os arquivos para o navegador não perder nenhum
@@ -4242,7 +4353,7 @@ Total: </pre>
           cvAberto.trat = b.dataset.v;
           elCv.querySelectorAll('[data-cv="trat"]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
           if (!cvAberto.obsMexida) {
-            cvAberto.obs = obsPadrao(cvAberto.b, cvAberto.trat);
+            cvAberto.obs = cvAberto.partes ? obsVarias(basesAbertas(), cvAberto.trat) : obsPadrao(cvAberto.b, cvAberto.trat);
             const t = document.getElementById('cv-obs');
             if (t) t.value = cvAberto.obs;
           }
