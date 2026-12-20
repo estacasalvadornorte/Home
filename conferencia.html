@@ -2902,12 +2902,12 @@ Total: </pre>
               f[1] + ' (' + conta[f[0]] + ')</button>';
           }).join('') + '</div>';
 
-        // O botão de PDF segue o filtro: em "Falta enviar", baixa só os que faltam enviar
+        // O botão do lote segue o filtro: em "Falta enviar", baixa só os que faltam enviar
         const noFiltro = conta[cvFiltro];
         if (noFiltro || cvLote) {
-          h += '<div class="cv-lote"><button type="button" class="cf-btn" data-acao="cv-pdfs" data-total="' + noFiltro + '"' + (cvLote ? ' disabled' : '') + '>' + ICON.baixar +
+          h += '<div class="cv-lote"><button type="button" class="cf-btn" data-acao="cv-lote" data-total="' + noFiltro + '"' + (cvLote ? ' disabled' : '') + '>' + ICON.baixar +
             '<span>' + textoBotaoLote(noFiltro) + '</span></button>' +
-            '<span class="cv-nota">Um arquivo para cada convite, com o nome da pessoa.</span></div>';
+            '<span class="cv-nota">Um arquivo .zip com a imagem de cada convite, com o nome da pessoa.</span></div>';
         }
 
         let algum = false;
@@ -4257,23 +4257,99 @@ Total: </pre>
         }).catch(function () { avisar('Não deu para gerar o PDF.'); });
       }
 
-      // Todos os convites da conferência, um PDF por pessoa
-      let cvLote = null;   // { feitos, total } enquanto baixa
-      const ROTULOS_LOTE = { todos: 'Baixar todos em PDF', enviar: 'Baixar os que faltam enviar em PDF',
-        confirmar: 'Baixar os que faltam confirmar em PDF', confirmados: 'Baixar os confirmados em PDF' };
+      // Lote: a imagem do convite de cada pessoa do filtro escolhido, todas num arquivo .zip
+      let cvLote = null;   // { feitos, total } enquanto gera
+      const ROTULOS_LOTE = { todos: 'Baixar todos em imagens', enviar: 'Baixar os que faltam enviar em imagens',
+        confirmar: 'Baixar os que faltam confirmar em imagens', confirmados: 'Baixar os confirmados em imagens' };
+      const NOMES_ZIP = { todos: 'Convites', enviar: 'Convites que faltam enviar', confirmar: 'Convites que faltam confirmar', confirmados: 'Convites confirmados' };
       function textoBotaoLote(total) {
-        return cvLote ? 'Gerando ' + cvLote.feitos + ' de ' + cvLote.total + '...' : (ROTULOS_LOTE[cvFiltro] || ROTULOS_LOTE.todos) + ' (' + total + ')';
+        if (cvLote) return cvLote.feitos < cvLote.total ? 'Gerando ' + cvLote.feitos + ' de ' + cvLote.total + '...' : 'Compactando...';
+        return (ROTULOS_LOTE[cvFiltro] || ROTULOS_LOTE.todos) + ' (' + total + ')';
       }
       function mostrarLote() {
-        const b = elApp.querySelector('[data-acao="cv-pdfs"]');
+        const b = elApp.querySelector('[data-acao="cv-lote"]');
         if (b) { b.lastChild.textContent = textoBotaoLote(Number(b.dataset.total) || 0); b.disabled = !!cvLote; }
       }
       function esperar(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
 
-      async function baixarTodosPdf(c) {
+      // ZIP simples, montado aqui mesmo: as imagens vão sem nova compressão, porque JPG já vem comprimido
+      const TABELA_CRC = (function () {
+        const t = new Uint32Array(256);
+        for (let n = 0; n < 256; n++) {
+          let c = n;
+          for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+          t[n] = c >>> 0;
+        }
+        return t;
+      })();
+      function crc32(b) {
+        let c = 0xFFFFFFFF;
+        for (let i = 0; i < b.length; i++) c = TABELA_CRC[(c ^ b[i]) & 0xFF] ^ (c >>> 8);
+        return (c ^ 0xFFFFFFFF) >>> 0;
+      }
+      function zipDeArquivos(arquivos) {
+        const enc = new TextEncoder();
+        const agora = new Date();
+        const hora = (agora.getHours() << 11) | (agora.getMinutes() << 5) | Math.floor(agora.getSeconds() / 2);
+        const data = ((agora.getFullYear() - 1980) << 9) | ((agora.getMonth() + 1) << 5) | agora.getDate();
+        const partes = [];
+        const central = [];
+        let pos = 0;
+        arquivos.forEach(function (a) {
+          const nome = enc.encode(a.nome);
+          const crc = crc32(a.dados);
+          const tam = a.dados.length;
+          const loc = new DataView(new ArrayBuffer(30));
+          loc.setUint32(0, 0x04034b50, true);
+          loc.setUint16(4, 20, true);
+          loc.setUint16(6, 0x0800, true);          // nomes em UTF-8 (acentos)
+          loc.setUint16(10, hora, true);
+          loc.setUint16(12, data, true);
+          loc.setUint32(14, crc, true);
+          loc.setUint32(18, tam, true);
+          loc.setUint32(22, tam, true);
+          loc.setUint16(26, nome.length, true);
+          partes.push(new Uint8Array(loc.buffer), nome, a.dados);
+          const cen = new DataView(new ArrayBuffer(46));
+          cen.setUint32(0, 0x02014b50, true);
+          cen.setUint16(4, 20, true);
+          cen.setUint16(6, 20, true);
+          cen.setUint16(8, 0x0800, true);
+          cen.setUint16(12, hora, true);
+          cen.setUint16(14, data, true);
+          cen.setUint32(16, crc, true);
+          cen.setUint32(20, tam, true);
+          cen.setUint32(24, tam, true);
+          cen.setUint16(28, nome.length, true);
+          cen.setUint32(42, pos, true);
+          central.push(new Uint8Array(cen.buffer), nome);
+          pos += 30 + nome.length + tam;
+        });
+        const tamCentral = central.reduce(function (s, b) { return s + b.length; }, 0);
+        const fim = new DataView(new ArrayBuffer(22));
+        fim.setUint32(0, 0x06054b50, true);
+        fim.setUint16(8, arquivos.length, true);
+        fim.setUint16(10, arquivos.length, true);
+        fim.setUint32(12, tamCentral, true);
+        fim.setUint32(16, pos, true);
+        return new Blob(partes.concat(central, [new Uint8Array(fim.buffer)]), { type: 'application/zip' });
+      }
+
+      function imagemDoConvite(cv, d, img) {
+        desenharConvite(cv, d, img);
+        return new Promise(function (ok, erro) {
+          cv.toBlob(function (blob) {
+            if (!blob) { erro(new Error('imagem')); return; }
+            blob.arrayBuffer().then(function (buf) { ok(new Uint8Array(buf)); }, erro);
+          }, 'image/jpeg', 0.92);
+        });
+      }
+
+      async function baixarLote(c) {
         if (cvLote) return;
         salvarAgendaPendente();
-        // Um arquivo por pessoa, só das que estão no filtro escolhido
+        const filtro = cvFiltro;
+        // Uma imagem por pessoa, só das que estão no filtro escolhido
         const lista = pessoasConvidadas(c).filter(function (p) { return passaFiltro(p); }).map(function (p) {
           return { nome: p.nome, bs: p.partes.map(function (t) { return baseConvite(c, t.a, t.x.alvo); }).filter(Boolean) };
         }).filter(function (p) { return p.bs.length; });
@@ -4283,20 +4359,25 @@ Total: </pre>
         try {
           const img = await prepararConvite(FOTO_PARTES);
           const cv = document.createElement('canvas');
+          const arquivos = [];
+          const usados = {};
           for (let i = 0; i < lista.length; i++) {
             const p = lista[i];
             const trat = tratamentoVarias(p.bs);
             const obs = obsVarias(p.bs, trat);
             const d = p.bs.length > 1 ? especVarias(p.bs, { nome: p.nome, trat: trat, obs: obs }) : Object.assign({}, p.bs[0], { trat: trat, obs: obs });
-            const pdf = await pdfDoConvite(cv, d, img);
-            baixarArquivo(pdf, nomeArquivo(p.nome, 'pdf'));
+            let nome = nomeArquivo(p.nome, 'jpg');
+            for (let n = 2; usados[nome.toLowerCase()]; n++) nome = nomeArquivo(p.nome + ' (' + n + ')', 'jpg');
+            usados[nome.toLowerCase()] = true;
+            arquivos.push({ nome: nome, dados: await imagemDoConvite(cv, d, img) });
             cvLote.feitos = i + 1;
             mostrarLote();
-            await esperar(350);   // um intervalo entre os arquivos para o navegador não perder nenhum
+            await esperar(0);   // deixa a tela mostrar o andamento
           }
-          avisar(lista.length === 1 ? '1 convite baixado em PDF.' : lista.length + ' convites baixados em PDF, um arquivo por pessoa.');
+          baixarArquivo(zipDeArquivos(arquivos), nomeArquivo((NOMES_ZIP[filtro] || NOMES_ZIP.todos) + ' - ' + c.nome, 'zip'));
+          avisar(lista.length === 1 ? '1 convite baixado num arquivo .zip.' : lista.length + ' convites baixados num arquivo .zip, uma imagem por pessoa.');
         } catch (e) {
-          avisar('Não deu para gerar todos os PDFs. Tente de novo.');
+          avisar('Não deu para gerar as imagens. Tente de novo.');
         } finally {
           cvLote = null;
           mostrarLote();
@@ -4632,8 +4713,8 @@ Total: </pre>
           case 'cv-marca':
             if (c) { cvMarcar(c, alvo.dataset.sessao, alvo.dataset.alvo, alvo.dataset.campo); render(); }
             break;
-          case 'cv-pdfs':
-            if (c) baixarTodosPdf(c);
+          case 'cv-lote':
+            if (c) baixarLote(c);
             break;
           case 'aut-sem-foto':
             if (c) gravarAutoridade(c, function (au) { au.foto = ''; });
