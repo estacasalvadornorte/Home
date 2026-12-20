@@ -2898,9 +2898,11 @@ Total: </pre>
               f[1] + ' (' + conta[f[0]] + ')</button>';
           }).join('') + '</div>';
 
-        if (total) {
-          h += '<div class="cv-lote"><button type="button" class="cf-btn" data-acao="cv-pdfs" data-total="' + total + '"' + (cvLote ? ' disabled' : '') + '>' + ICON.baixar +
-            '<span>' + textoBotaoLote(total) + '</span></button>' +
+        // O botão de PDF segue o filtro: em "Falta enviar", baixa só os que faltam enviar
+        const noFiltro = conta[cvFiltro];
+        if (noFiltro || cvLote) {
+          h += '<div class="cv-lote"><button type="button" class="cf-btn" data-acao="cv-pdfs" data-total="' + noFiltro + '"' + (cvLote ? ' disabled' : '') + '>' + ICON.baixar +
+            '<span>' + textoBotaoLote(noFiltro) + '</span></button>' +
             '<span class="cv-nota">Um arquivo para cada convite, com o nome da pessoa.</span></div>';
         }
 
@@ -4139,8 +4141,10 @@ Total: </pre>
 
       // Todos os convites da conferência, um PDF por pessoa
       let cvLote = null;   // { feitos, total } enquanto baixa
+      const ROTULOS_LOTE = { todos: 'Baixar todos em PDF', enviar: 'Baixar os que faltam enviar em PDF',
+        confirmar: 'Baixar os que faltam confirmar em PDF', confirmados: 'Baixar os confirmados em PDF' };
       function textoBotaoLote(total) {
-        return cvLote ? 'Gerando ' + cvLote.feitos + ' de ' + cvLote.total + '...' : 'Baixar todos em PDF (' + total + ')';
+        return cvLote ? 'Gerando ' + cvLote.feitos + ' de ' + cvLote.total + '...' : (ROTULOS_LOTE[cvFiltro] || ROTULOS_LOTE.todos) + ' (' + total + ')';
       }
       function mostrarLote() {
         const b = elApp.querySelector('[data-acao="cv-pdfs"]');
@@ -4151,17 +4155,19 @@ Total: </pre>
       async function baixarTodosPdf(c) {
         if (cvLote) return;
         salvarAgendaPendente();
-        const lista = [];
+        const todos = [];
         agendasDe(c.id).forEach(function (a) {
           convitesDaSessao(a).lista.forEach(function (x) {
             const b = baseConvite(c, a, x.alvo);
-            if (b) lista.push({ b: b, sessao: a.dados.titulo.trim() || 'Sessão sem nome' });
+            if (b) todos.push({ b: b, x: x, sessao: a.dados.titulo.trim() || 'Sessão sem nome' });
           });
         });
+        // Só os do filtro escolhido (Todos, Falta enviar, Falta confirmar ou Confirmados)
+        const lista = todos.filter(function (t) { return passaFiltro(t.x); });
         if (!lista.length) return;
-        // Quem tem mais de um convite ganha a parte e a sessão no nome do arquivo
+        // Quem tem mais de um convite ganha a parte e a sessão no nome do arquivo (contando todos, para o nome não mudar com o filtro)
         const vezes = {};
-        lista.forEach(function (x) { const k = x.b.nome.toLowerCase(); vezes[k] = (vezes[k] || 0) + 1; });
+        todos.forEach(function (x) { const k = x.b.nome.toLowerCase(); vezes[k] = (vezes[k] || 0) + 1; });
         cvLote = { feitos: 0, total: lista.length };
         mostrarLote();
         try {
